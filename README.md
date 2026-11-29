@@ -1,0 +1,43 @@
+# Tandem
+
+A visual editing layer for AI-coded projects.
+
+Tandem is an open source dev tool for everyone who is tired of typing countless prompts to get the details right. It puts a live preview and an inspector beside whatever AI coding agent you use. You change spacing, text, colors and settings by hand, the agent builds the logic, and both of you work on the same real code.
+
+> Status: planning. Nothing is built yet. See `docs/BUILD-PLAN.md`.
+
+## What makes it different
+
+- **Any harness.** Claude Desktop, Claude Code, Codex, Cursor or a plain terminal. Tandem talks to agents through files and MCP, so it never lives inside one of them.
+- **Any stack.** Selection, the inspector and live preview work on anything that renders in a browser. Per-stack adapters make edits instant.
+- **Every edit lands.** With an adapter, Tandem rewrites the source file itself. Without one, the change goes to the agent as an exact change request, so there is no prompt to write.
+- **An editor that teaches.** Every setting has a friendly name, the real technical term, a plain explanation and a link to the official docs.
+- **It extends itself.** When Tandem can't edit a component (a three.js scene, for example), one button asks the agent to build an editor for it.
+- **Your code stays yours.** Tandem runs in development only. Remove it and the project still runs.
+
+## Planned setup
+
+```
+# 1. install tandem (installer to be defined in Phase 1)
+tandem init     # detects the stack, connects your agent
+tandem dev      # starts your dev server behind the Tandem proxy
+tandem open     # opens the editor window
+```
+
+Tandem bundles [xerj](https://github.com/xerj-org/xerj) (Apache-2.0) as its local index and shared memory. You install one thing.
+
+## Docs
+
+| Doc | What it covers |
+|---|---|
+| `docs/PRINCIPLES.md` | The rules every decision is checked against |
+| `docs/ARCHITECTURE.md` | Components, data formats, adapters |
+| `docs/EDITOR-UX.md` | Terminology, tooltips, label swap, undo |
+| `docs/BUILD-PLAN.md` | Phases and what "done" means for each |
+| `docs/DECISIONS.md` | Decided, proposed, unverified and open items |
+| `docs/PRIOR-ART.md` | Related tools and the name collision |
+| `AGENTS.md` | Instructions for the agent building Tandem |
+
+## License
+
+Not chosen yet. See the open items in `docs/DECISIONS.md`.
