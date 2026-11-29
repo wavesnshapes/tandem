@@ -4,7 +4,7 @@ A visual editing layer for AI-coded projects.
 
 Tandem is an open source dev tool for everyone who is tired of typing countless prompts to get the details right. It puts a live preview and an inspector beside whatever AI coding agent you use. You change spacing, text, colors and settings by hand, the agent builds the logic, and both of you work on the same real code.
 
-> Status: planning. Nothing is built yet. See `docs/BUILD-PLAN.md`.
+> Status: early build. Phases 1 to 4 work on the sample apps and Phase 5 is partly built. Nothing has been tried with a live agent or the real xerj binary yet. See `docs/BUILD-PLAN.md` for exactly what is and is not demonstrated.
 
 ## What makes it different
 
@@ -15,10 +15,12 @@ Tandem is an open source dev tool for everyone who is tired of typing countless 
 - **It extends itself.** When Tandem can't edit a component (a three.js scene, for example), one button asks the agent to build an editor for it.
 - **Your code stays yours.** Tandem runs in development only. Remove it and the project still runs.
 
-## Planned setup
+## Setup
+
+The full guide is `docs/SETUP.md`.
 
 ```
-# 1. install tandem (installer to be defined in Phase 1)
+# 1. install tandem (see docs/SETUP.md)
 tandem init     # detects the stack, connects your agent
 tandem dev      # starts your dev server behind the Tandem proxy
 tandem open     # opens the editor window
@@ -33,10 +35,21 @@ Tandem bundles [xerj](https://github.com/xerj-org/xerj) (Apache-2.0) as its loca
 | `docs/PRINCIPLES.md` | The rules every decision is checked against |
 | `docs/ARCHITECTURE.md` | Components, data formats, adapters |
 | `docs/EDITOR-UX.md` | Terminology, tooltips, label swap, undo |
+| `docs/SETUP.md` | Install, first run, connecting your agent |
 | `docs/BUILD-PLAN.md` | Phases and what "done" means for each |
+| `docs/PHASE-0-FINDINGS.md` | What was checked about xerj and the harnesses, and how |
 | `docs/DECISIONS.md` | Decided, proposed, unverified and open items |
 | `docs/PRIOR-ART.md` | Related tools and the name collision |
 | `AGENTS.md` | Instructions for the agent building Tandem |
+
+## Developing
+
+```
+npm install
+npm test            # unit and integration tests
+npm run build       # compiles to dist/
+npm run test:e2e    # real-browser run on the sample apps (needs Playwright and network)
+```
 
 ## License
 

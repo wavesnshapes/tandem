@@ -1,0 +1,11 @@
+- id: text
+  friendly: Text
+  technical: text content
+  group: Content
+  control: text
+  summary: The words shown inside this element.
+  explain: >
+    This is the text a visitor reads. It is stored in the source file as plain content
+    between the element's opening and closing tags. It is not the same as a label
+    attribute or alt text, which describe an element without being shown inside it.
+  docs: https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent

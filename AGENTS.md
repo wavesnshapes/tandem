@@ -2,7 +2,7 @@
 
 Tandem is a visual editing layer for AI-coded projects. It is an open source dev tool that gives any project a live preview with an inspector, so a person edits details directly while the agent handles logic. It works with any harness and any stack.
 
-Status: planning is done, nothing is built yet. The build starts at Phase 0.
+Status: Phases 1 to 4 are built and Phase 5 is partly built, ahead of Phase 0, which still has open boxes (see O6 in `docs/DECISIONS.md`). `docs/BUILD-PLAN.md` says what each box rests on.
 
 ## Docs and when to read them
 
@@ -12,6 +12,13 @@ Status: planning is done, nothing is built yet. The build starts at Phase 0.
 - `docs/EDITOR-UX.md`: read before touching the editor panel, labels, tooltips, undo or the "build an editor" flow.
 - `docs/DECISIONS.md`: read before relying on any claim about xerj, a harness or a framework. It separates what is decided, proposed and unverified.
 - `docs/PRIOR-ART.md`: read when comparing approaches or discussing the name.
+- `docs/PHASE-0-FINDINGS.md`: read before touching the xerj sidecar or harness registration.
+
+## Commands
+
+- `npm test`: unit and integration tests. Run it before every commit.
+- `npm run typecheck`, `npm run build`.
+- `npm run test:e2e`: real-browser run on the sample apps (after a build, needs Playwright and network).
 
 ## How to work
 

@@ -1,0 +1,69 @@
+- id: width
+  friendly: Width
+  technical: width
+  group: Size
+  control: length
+  max: 1600
+  summary: How wide the element is.
+  explain: >
+    A fixed width stays the same on every screen. The value auto lets the browser decide
+    from the content and the surrounding layout. Whether padding counts toward the width
+    depends on box-sizing. Use Maximum width when the element should shrink on small screens.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/width
+- id: height
+  friendly: Height
+  technical: height
+  group: Size
+  control: length
+  max: 1600
+  summary: How tall the element is.
+  explain: >
+    Most elements grow as tall as their content when the height is auto. A fixed height
+    can cut off or overflow content that does not fit. Minimum height is usually the
+    safer choice for sections with text.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/height
+- id: min-width
+  friendly: Minimum width
+  technical: min-width
+  group: Size
+  control: length
+  max: 1600
+  summary: The narrowest the element is allowed to get.
+  explain: >
+    The element can grow wider than this value, and it never shrinks below it.
+    When Minimum width and Width disagree, the minimum wins.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/min-width
+- id: max-width
+  friendly: Maximum width
+  technical: max-width
+  group: Size
+  control: length
+  max: 1600
+  summary: The widest the element is allowed to get.
+  explain: >
+    The element can be narrower than this value, and it never grows past it. This is
+    the usual way to keep text lines readable on large screens while still fitting
+    small ones. The value none removes the limit.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/max-width
+- id: min-height
+  friendly: Minimum height
+  technical: min-height
+  group: Size
+  control: length
+  max: 1600
+  summary: The shortest the element is allowed to get.
+  explain: >
+    The element still grows when its content needs more room. That makes it safer than
+    a fixed Height, which can cut content off.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/min-height
+- id: max-height
+  friendly: Maximum height
+  technical: max-height
+  group: Size
+  control: length
+  max: 1600
+  summary: The tallest the element is allowed to get.
+  explain: >
+    Content that needs more room overflows. What happens to the overflow is decided by
+    the Overflow setting, not by this one. The value none removes the limit.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/max-height

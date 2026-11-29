@@ -30,22 +30,34 @@ The single record of what is settled and what is not. Update it in the same sess
 | P4 | Build buttons queue a request for the connected agent in v1. Tandem launching a headless agent run comes later. | Keeps Tandem model-free. |
 | P5 | Published under a scope such as `@xerj/tandem` or `@growthbox/tandem`, with `tandem` as the command name. | The plain `tandem` and `tandem-cli` npm names are taken. |
 | P6 | License: Apache-2.0, matching xerj. | Simplest for bundling and contributions. |
+| P7 | Shared state lives in `.tandem/state/` files (source of truth) and is mirrored into xerj memory. Agents use a thin Tandem MCP server (`tandem mcp`). This answers O4. | Undo needs an ordered log with exact patches, and requests need claim and done transitions. See `PHASE-0-FINDINGS.md`. |
+| P8 | The xerj sidecar runs with `--insecure` on loopback, on its own port (9460) and data directory under `~/.tandem/`. | Simplest local setup. Any local process can then read the memory store. The alternative is auth on with the admin key. See U6. |
+| P9 | Tandem downloads the pinned xerj release on first run from xerj's GitHub releases and does not re-host it. | The release binary is not a pure Apache-2.0 build (it includes proprietary model crates, off by default). See U5. |
+| P10 | When xerj cannot be downloaded or started, `tandem dev` warns and keeps working from `.tandem/state/` files. | D7 keeps xerj required. This only decides what happens on a failure. The owner may prefer a hard stop. |
+| P11 | The local API pushes updates with server-sent events, not a websocket. | No dependency needed, and the panel only listens. |
+| P12 | Request and edit statuses gain `cancelled` and `failed`. `locate`, `canApply` and `apply` take a context argument, and `canApply` may return a reason. | Needed by the cancel button and by "say so when unsure". Formats are in the code (`packages/daemon/src/state.ts`, `packages/adapter-kit/src/index.ts`). |
+| P13 | Installer (O5) for now: clone, `npm install`, `npm run build`, `npm link`. Nothing is published. | The package scope (P5) and license (P6) are not confirmed. |
+| P14 | Two npm packages are used at runtime: `typescript` (to parse JSX and JS source for writeback) and `yaml` (dictionary and editor files). | Both are small, common and dependency-free. Listed here because the owner asked to be told about required dependencies. |
 
 ## Unverified (check in Phase 0 before code depends on it)
 
 What is known about xerj comes from one reading of its README on 2026-11-29, not from its code.
 
-| # | Claim | How to verify |
-|---|---|---|
-| U1 | xerj exposes agent memory at `/_memory/{namespace}` and a non-agent process can write to it over HTTP. | Read the xerj docs and source, then try it. |
-| U2 | Agents can read that memory through xerj's MCP tools. | Run `xerj mcp` in a harness and test. |
-| U3 | xerj's MCP server works in Claude Desktop and Codex. The README marked only OpenCode and Cline as tested. | Test each. |
-| U4 | xerj's port and data directory can be set per project, so Tandem can run it beside other instances. | Check `xerj.toml` and CLI flags. |
-| U5 | The bundled binary can be redistributed or downloaded on first run with only license and notice files required. | Read the license and NOTICE file. This is not legal advice. |
-| U6 | xerj runs with TLS and API-key auth by default and has an `--insecure` flag for single-user local use. Decide which mode Tandem uses. | Read the security docs. |
-| U7 | xerj is on a release-candidate line (v1.0.0-rc97 was seen). Decide how Tandem pins and updates versions. | Check releases. |
-| U8 | Some frameworks tag DOM elements with source locations in dev mode (Astro is believed to). Adapters can use this for source mapping. | Check each framework's dev output. |
-| U9 | xerj's optional reranking sends result text to an external service and is off by default. Tandem keeps it off. | Confirm the default and the setting name. |
+Update, 2026-11-29: each claim was checked against xerj's docs, source and release files. The
+results are in `PHASE-0-FINDINGS.md`. None could be run against the real binary yet, so the
+claims stay in this table until they are, with what the reading found.
+
+| # | Claim | How to verify | Found on 2026-11-29 |
+|---|---|---|---|
+| U1 | xerj exposes agent memory at `/_memory/{namespace}` and a non-agent process can write to it over HTTP. | Read the xerj docs and source, then try it. | Read: confirmed in the memory recipe. Not run. |
+| U2 | Agents can read that memory through xerj's MCP tools. | Run `xerj mcp` in a harness and test. | Read: `xerj_memory_store` and `xerj_memory_recall` exist. Not run. |
+| U3 | xerj's MCP server works in Claude Desktop and Codex. The README marked only OpenCode and Cline as tested. | Test each. | Read: xerj's README lists Claude Desktop and Codex as untested. |
+| U4 | xerj's port and data directory can be set per project, so Tandem can run it beside other instances. | Check `xerj.toml` and CLI flags. | Read: confirmed, `--port` and `--data-dir`. |
+| U5 | The bundled binary can be redistributed or downloaded on first run with only license and notice files required. | Read the license and NOTICE file. This is not legal advice. | Read: Apache-2.0 source, and the release binary also contains proprietary model crates. Owner to decide (P9). |
+| U6 | xerj runs with TLS and API-key auth by default and has an `--insecure` flag for single-user local use. Decide which mode Tandem uses. | Read the security docs. | Read: confirmed. Tandem uses `--insecure` on loopback for now (P8). |
+| U7 | xerj is on a release-candidate line (v1.0.0-rc97 was seen). Decide how Tandem pins and updates versions. | Check releases. | Read: now at rc.105. Pinned with SHA-256 per platform. |
+| U8 | Some frameworks tag DOM elements with source locations in dev mode (Astro is believed to). Adapters can use this for source mapping. | Check each framework's dev output. | Not checked. No code depends on it. |
+| U9 | xerj's optional reranking sends result text to an external service and is off by default. Tandem keeps it off. | Confirm the default and the setting name. | Read: inert without a provider key, and `rerank.enabled` defaults to true. Tandem withholds the key. |
 
 ## Open
 
@@ -54,5 +66,6 @@ What is known about xerj comes from one reading of its README on 2026-11-29, not
 | O1 | Where the repository lives and under which GitHub account or organization. |
 | O2 | Final license (see P6). |
 | O3 | Whether to keep the bare name "Tandem" given the earlier Tandem Code project (see `PRIOR-ART.md`), or use a compound such as "xerj tandem". Trademarks have not been checked. |
-| O4 | Whether `.tandem/` state files are needed alongside xerj memory (depends on U1 and U2). |
-| O5 | How the installer is delivered: a shell script, an npm package, or both. |
+| O4 | Whether `.tandem/` state files are needed alongside xerj memory (depends on U1 and U2). Proposed answer: P7. |
+| O5 | How the installer is delivered: a shell script, an npm package, or both. Interim: P13. |
+| O6 | The build ran ahead of the plan: on 2026-11-29 the owner asked for the build to start, and Phases 1 to 5 were built while Phase 0 still has open boxes (the live xerj and Claude Desktop checks). Whether to keep building or close Phase 0 first. |

@@ -1,0 +1,100 @@
+- id: display
+  friendly: Layout type
+  technical: display
+  group: Layout
+  control: select
+  options:
+    - { value: block, label: Block (full-width row) }
+    - { value: inline-block, label: Inline block }
+    - { value: inline, label: Inline (flows with text) }
+    - { value: flex, label: Flex (row or column) }
+    - { value: inline-flex, label: Inline flex }
+    - { value: grid, label: Grid (rows and columns) }
+    - { value: none, label: Hidden }
+  summary: How the element takes part in the page layout and how it arranges its children.
+  explain: >
+    Block elements start on a new line and fill the width. Inline elements flow inside
+    a line of text. Flex and grid turn the element into a container that lays out its
+    children. The value none removes the element from the page entirely, which differs
+    from Transparency at 0, where it still takes up space.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/display
+- id: flex-direction
+  friendly: Direction
+  technical: flex-direction
+  group: Layout
+  control: select
+  options:
+    - { value: row, label: Row (side by side) }
+    - { value: column, label: Column (stacked) }
+    - { value: row-reverse, label: "Row, reversed" }
+    - { value: column-reverse, label: "Column, reversed" }
+  summary: Whether the items of a flex container sit side by side or stack.
+  explain: >
+    It sets the main axis of the container. Distribute works along this axis and
+    Cross alignment works across it. It has an effect only when Layout type is flex.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/flex-direction
+- id: justify-content
+  friendly: Distribute
+  technical: justify-content
+  group: Layout
+  control: select
+  options:
+    - { value: flex-start, label: Start }
+    - { value: center, label: Center }
+    - { value: flex-end, label: End }
+    - { value: space-between, label: Space between }
+    - { value: space-around, label: Space around }
+    - { value: space-evenly, label: Space evenly }
+  summary: How items are spread along the direction of the container.
+  explain: >
+    In a row it moves items left and right. In a column it moves them up and down.
+    It is commonly confused with align-items, which works across the direction instead.
+    It has an effect only in flex and grid containers.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/justify-content
+- id: align-items
+  friendly: Cross alignment
+  technical: align-items
+  group: Layout
+  control: select
+  options:
+    - { value: stretch, label: Stretch }
+    - { value: flex-start, label: Start }
+    - { value: center, label: Center }
+    - { value: flex-end, label: End }
+    - { value: baseline, label: Text baseline }
+  summary: How items line up across the direction of the container.
+  explain: >
+    In a row it moves items up and down. In a column it moves them left and right.
+    Its counterpart along the direction is justify-content. It has an effect only in
+    flex and grid containers.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/align-items
+- id: flex-wrap
+  friendly: Wrapping
+  technical: flex-wrap
+  group: Layout
+  control: select
+  options:
+    - { value: nowrap, label: Keep on one line }
+    - { value: wrap, label: Wrap onto new lines }
+  summary: Whether flex items move to a new line when they run out of room.
+  explain: >
+    Without wrapping, items shrink or overflow to stay on one line. With wrapping,
+    items that do not fit start a new row or column. It has an effect only when
+    Layout type is flex.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/flex-wrap
+- id: overflow
+  friendly: Overflow
+  technical: overflow
+  group: Layout
+  control: select
+  options:
+    - { value: visible, label: Show everything }
+    - { value: hidden, label: Cut off }
+    - { value: auto, label: Scroll when needed }
+    - { value: scroll, label: Always show scrollbars }
+  summary: What happens to content that is larger than the element.
+  explain: >
+    It only matters when the element has a limited size. Hidden cuts the extra content
+    off with no way to reach it, so auto is the safer choice for anything a visitor
+    needs to read.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/overflow

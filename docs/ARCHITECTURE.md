@@ -2,6 +2,16 @@
 
 Everything here is the planned design. Items that depend on unverified facts are listed in `DECISIONS.md`. Data formats are drafts and will firm up in the phase that builds them.
 
+## As built
+
+The sections below are the plan. Where the build firmed something up, the code is the reference:
+
+- Shared state is files under `.tandem/state/` (`selection.json`, `edits.jsonl`, `requests/req_NNNN.json`), mirrored into xerj memory. See P7 in `DECISIONS.md`.
+- Agents connect through `tandem mcp`, a stdio MCP server with the tools `tandem_get_selection`, `tandem_list_edits`, `tandem_list_requests`, `tandem_claim_request`, `tandem_complete_request` and `tandem_status`.
+- The editor and the local API are served by the proxy under `/__tandem/`.
+- Data formats: `packages/daemon/src/state.ts`. Adapter interface: `packages/adapter-kit/src/index.ts`. Generated editor format: `skills/tandem-build-editor/SKILL.md`.
+- `.tandem/` also holds `skills/` (installed by `tandem init`) and `state/` (ignored by git).
+
 ## Overview
 
 ```

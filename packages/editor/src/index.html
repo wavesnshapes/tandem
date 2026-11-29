@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tandem</title>
+    <link rel="stylesheet" href="/__tandem/editor.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="toolbar">
+        <strong class="brand">Tandem</strong>
+        <div class="segmented" role="group" aria-label="Pointer mode">
+          <button id="mode-select" type="button" aria-pressed="true" title="Click an element in the preview to select it">Select</button>
+          <button id="mode-use" type="button" aria-pressed="false" title="Use the page normally: follow links, press buttons">Use page</button>
+        </div>
+        <button id="undo" type="button" title="Undo (Ctrl+Z or Cmd+Z)" aria-disabled="true">Undo</button>
+        <button id="redo" type="button" title="Redo (Ctrl+Shift+Z or Cmd+Shift+Z)" aria-disabled="true">Redo</button>
+        <span class="spacer"></span>
+        <span id="level" class="level"></span>
+      </header>
+      <div class="stage">
+        <iframe id="preview" title="Preview of your project" src="/"></iframe>
+      </div>
+      <aside class="panel" aria-label="Inspector">
+        <div id="notices"></div>
+        <section id="selection" class="selection" aria-live="polite"></section>
+        <div class="panel-tools">
+          <input id="search" type="search" placeholder="Search settings by either name" aria-label="Search settings" />
+          <div class="segmented" role="group" aria-label="Names shown for settings">
+            <button id="labels-friendly" type="button" aria-pressed="true">Friendly</button>
+            <button id="labels-technical" type="button" aria-pressed="false">Technical</button>
+          </div>
+        </div>
+        <div id="settings" class="settings"></div>
+        <section class="history">
+          <h2>History</h2>
+          <ol id="history"></ol>
+        </section>
+      </aside>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="/__tandem/editor.js"></script>
+  </body>
+</html>

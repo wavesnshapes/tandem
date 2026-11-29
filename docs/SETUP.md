@@ -1,0 +1,95 @@
+# Setup guide
+
+Tandem runs on your own machine, beside your project and your AI coding agent.
+You need Node.js 22.18 or newer and git.
+
+## 1. Install Tandem (once)
+
+There is no published package yet, so install from the repository:
+
+```
+git clone https://github.com/wavesnshapes/tandem.git
+cd tandem
+npm install
+npm run build
+npm link
+```
+
+Check that it worked: `tandem help` prints the list of commands.
+
+## 2. Set up your project
+
+In a terminal, go to your project's folder and run:
+
+```
+tandem init
+```
+
+It asks nothing. It reports what it found and what it wrote:
+
+- the stack it detected, and whether an adapter exists for it,
+- `.tandem/config.json` and the folders for generated editors, adapters and dictionary entries,
+- the connection to your agent (Claude Desktop, Claude Code, Cursor and Codex, whichever are installed),
+- a Tandem section in `AGENTS.md` (and `CLAUDE.md`), and skills under `.claude/skills/` and `.tandem/skills/`.
+
+Then restart your agent app so it sees the new connection. Claude Desktop has to be quit
+fully, not only have its window closed.
+
+## 3. Start it
+
+```
+tandem dev
+```
+
+This starts three things: the xerj sidecar (downloaded on the first run, about one minute),
+your project's own dev server, and the Tandem proxy in front of it. Leave it running.
+Press Ctrl+C to stop all three.
+
+In a second terminal, in the same folder:
+
+```
+tandem open
+```
+
+Your browser opens the editor: your site on the left, the inspector on the right.
+
+## 4. Edit
+
+1. Click any element in the preview. The inspector shows its settings.
+2. Change a setting. The preview updates at once.
+3. Look at the badge next to the setting:
+   - **Applied**: Tandem wrote the change to your source file.
+   - **Sent to agent**: the change is waiting for your agent as an exact change request.
+   - **No agent connected**: the change shows in the preview and waits until an agent picks it up.
+4. To let your agent apply waiting changes, tell it: "apply my Tandem edits".
+5. Undo with the Undo button or Ctrl+Z (Cmd+Z on a Mac). Tandem's undo is its own history. It never touches git.
+
+Every setting has an **i** button that explains it and links to the official docs, and a
+swap button (shown when you hover or focus the title) that switches between the friendly
+label and the technical term. The Friendly and Technical switch at the top changes all of them.
+
+"Use page" in the toolbar lets you click links and buttons normally. "Select" goes back to picking elements.
+
+## Checking things
+
+- `tandem status` shows the stack, the adapter, the support level and waiting requests.
+- `tandem check` verifies that every setting has a tooltip and a working docs link, and
+  checks generated editors and project adapters. Add `--offline` to skip the link check.
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| "This project has no .tandem/config.json yet" | Run `tandem init` in the project folder first. |
+| "The dev server did not start listening on port ..." | Your dev server uses a fixed port. Set `"dev": { "port": <that port> }` in `.tandem/config.json`. |
+| "xerj is not running" (a yellow notice in the panel) | Tandem still works and keeps its state in `.tandem/state/`. To skip xerj on purpose, run `tandem dev --no-xerj`. |
+| "already has a .tandem/ folder that Tandem did not create" | Another tool uses the same folder name. Move or rename that folder, then run `tandem init` again. |
+| The agent does not see Tandem's tools | Restart the agent app fully. Run `tandem init` again to see where the connection was written. |
+| "Undo refused" | The file changed at that spot after your edit. The message says what is there now. Nothing was overwritten. |
+
+## Removing Tandem from a project
+
+Delete the `.tandem/` folder, the `tandem-*` folders under `.claude/skills/`, the block
+between `<!-- tandem:start -->` and `<!-- tandem:end -->` in `AGENTS.md`, and the `tandem`
+entry in `.mcp.json` and your agent's config. Your project builds and runs the same
+with or without Tandem.

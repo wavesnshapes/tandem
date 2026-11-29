@@ -1,0 +1,37 @@
+- id: color
+  friendly: Text color
+  technical: color
+  group: Color
+  control: color
+  summary: The color of the text.
+  explain: >
+    Child elements inherit this color unless they set their own. Borders and icons that
+    use currentColor follow it too. It does not change the area behind the text.
+    That is Background color (background-color).
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/color
+- id: background-color
+  friendly: Background color
+  technical: background-color
+  group: Color
+  control: color
+  summary: The color that fills the area behind the element's content.
+  explain: >
+    The fill covers the content and the Inner spacing (padding), and it stops at the
+    border. It does not extend into Outer spacing (margin). A background image, when
+    present, is drawn on top of this color.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/background-color
+- id: opacity
+  friendly: Transparency
+  technical: opacity
+  group: Color
+  control: slider
+  min: 0
+  max: 1
+  step: 0.01
+  summary: How see-through the whole element is, from 0 (invisible) to 1 (solid).
+  explain: >
+    It fades the element together with everything inside it, text included.
+    To make only the background see-through, use a background color with an alpha
+    value instead. An element at 0 is invisible but still takes up space and can
+    still be clicked.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/opacity

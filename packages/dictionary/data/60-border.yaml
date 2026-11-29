@@ -1,0 +1,50 @@
+- id: border-width
+  friendly: Border thickness
+  technical: border-width
+  group: Border
+  control: four-sides
+  max: 40
+  summary: How thick the line around the element is.
+  explain: >
+    A border shows only when Border style is something other than none.
+    The border adds to the element's size unless box-sizing is set to border-box.
+    An outline looks similar but takes up no space.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/border-width
+- id: border-style
+  friendly: Border style
+  technical: border-style
+  group: Border
+  control: select
+  options:
+    - { value: none, label: No border }
+    - { value: solid, label: Solid line }
+    - { value: dashed, label: Dashed line }
+    - { value: dotted, label: Dotted line }
+    - { value: double, label: Double line }
+  summary: The kind of line drawn around the element.
+  explain: >
+    With the style none, no border is drawn, whatever the thickness and color say.
+    This is the most common reason a border does not appear.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/border-style
+- id: border-color
+  friendly: Border color
+  technical: border-color
+  group: Border
+  control: color
+  summary: The color of the line around the element.
+  explain: >
+    When no border color is set, the border uses the element's Text color.
+    The color only shows when the border has a style and a thickness.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/border-color
+- id: border-radius
+  friendly: Corner rounding
+  technical: border-radius
+  group: Border
+  control: length
+  max: 200
+  summary: How round the corners of the element are.
+  explain: >
+    The value is the radius of the circle that shapes each corner. It rounds the
+    background and the border even when no border is drawn. A very large value turns
+    the short sides into half circles, which is how pill-shaped buttons are made.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/border-radius

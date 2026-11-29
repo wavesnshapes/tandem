@@ -1,0 +1,124 @@
+- id: font-size
+  friendly: Text size
+  technical: font-size
+  group: Typography
+  control: length
+  min: 8
+  max: 120
+  summary: How large the letters are.
+  explain: >
+    The size is measured as the height of the font's design box, not of any single letter,
+    so two fonts at the same size can look different. Units such as rem scale with the
+    reader's browser settings, while px stays fixed. It does not change the space between
+    lines. That is Line spacing (line-height).
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/font-size
+- id: font-weight
+  friendly: Text thickness
+  technical: font-weight
+  group: Typography
+  control: select
+  options:
+    - { value: "100", label: "Thin (100)" }
+    - { value: "200", label: "Extra light (200)" }
+    - { value: "300", label: "Light (300)" }
+    - { value: "400", label: "Normal (400)" }
+    - { value: "500", label: "Medium (500)" }
+    - { value: "600", label: "Semibold (600)" }
+    - { value: "700", label: "Bold (700)" }
+    - { value: "800", label: "Extra bold (800)" }
+    - { value: "900", label: "Black (900)" }
+  summary: How thick or thin the strokes of the letters are.
+  explain: >
+    Weights run from 100 (thin) to 900 (black). Normal is 400 and bold is 700.
+    A font only shows the weights it ships with, so some steps can look identical.
+    It is a visual choice only. To mark text as important for screen readers, the
+    strong element is used instead.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/font-weight
+- id: line-height
+  friendly: Line spacing
+  technical: line-height
+  group: Typography
+  control: length
+  max: 200
+  summary: The height of each line of text, which sets the space between lines.
+  explain: >
+    A number without a unit, such as 1.5, multiplies the text size and is the usual choice
+    because it scales with the text. Body text reads well between 1.4 and 1.7.
+    It is often confused with paragraph spacing, which is margin between blocks.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/line-height
+- id: letter-spacing
+  friendly: Letter spacing
+  technical: letter-spacing
+  group: Typography
+  control: length
+  min: -10
+  max: 40
+  step: 0.5
+  summary: Extra space between every pair of letters.
+  explain: >
+    Positive values spread letters apart and negative values pull them together.
+    Designers call this tracking. It is different from kerning, which adjusts specific
+    letter pairs and is built into the font.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/letter-spacing
+- id: text-align
+  friendly: Text alignment
+  technical: text-align
+  group: Typography
+  control: select
+  options:
+    - { value: left, label: Left }
+    - { value: center, label: Center }
+    - { value: right, label: Right }
+    - { value: justify, label: Justified }
+    - { value: start, label: Start (follows reading direction) }
+    - { value: end, label: End (follows reading direction) }
+  summary: Which side the lines of text line up against.
+  explain: >
+    It aligns the text and other inline content inside the element. It does not move
+    the element itself. Centering a whole block is done with margins or with the
+    parent's layout settings.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/text-align
+- id: font-style
+  friendly: Italic
+  technical: font-style
+  group: Typography
+  control: select
+  options:
+    - { value: normal, label: Upright }
+    - { value: italic, label: Italic }
+  summary: Whether the text is upright or slanted.
+  explain: >
+    Italic uses the font's dedicated italic letterforms when it has them. Like bold,
+    it is only a visual choice. The em element is used to add spoken emphasis.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/font-style
+- id: text-transform
+  friendly: Letter case
+  technical: text-transform
+  group: Typography
+  control: select
+  options:
+    - { value: none, label: As written }
+    - { value: uppercase, label: ALL CAPITALS }
+    - { value: lowercase, label: all lowercase }
+    - { value: capitalize, label: Capitalize Each Word }
+  summary: Shows the text in capitals or lowercase without changing what is written.
+  explain: >
+    The text in the source stays as typed. Only its appearance changes, so copying
+    the text or reading it with a screen reader still gives the original letters.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/text-transform
+- id: text-decoration-line
+  friendly: Text line
+  technical: text-decoration-line
+  group: Typography
+  control: select
+  options:
+    - { value: none, label: None }
+    - { value: underline, label: Underline }
+    - { value: line-through, label: Strikethrough }
+    - { value: overline, label: Line above }
+  summary: Draws a line under, over or through the text.
+  explain: >
+    Underlines usually signal a link, so underlining plain text can mislead readers.
+    This is one part of the text-decoration shorthand, which also covers the line's
+    color, style and thickness.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/text-decoration-line

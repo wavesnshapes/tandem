@@ -1,0 +1,23 @@
+{
+  "name": "tandem-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A visual editing layer for AI-coded projects.",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "bin": { "tandem": "dist/packages/cli/src/main.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test --test-reporter=spec \"tests/*.test.ts\"",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "tandem": "node packages/cli/src/main.ts"
+  },
+  "dependencies": {
+    "typescript": "^5.9.0",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0"
+  }
+}

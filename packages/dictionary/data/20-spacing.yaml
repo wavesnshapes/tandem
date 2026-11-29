@@ -1,0 +1,36 @@
+- id: padding
+  friendly: Inner spacing
+  technical: padding
+  group: Spacing
+  control: four-sides
+  max: 200
+  summary: The space between an element's content and its edge.
+  explain: >
+    Larger values push the content inward, away from the border.
+    It does not move neighboring elements apart. That is Outer spacing (margin).
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/padding
+- id: margin
+  friendly: Outer spacing
+  technical: margin
+  group: Spacing
+  control: four-sides
+  max: 200
+  summary: The empty space around the outside of an element.
+  explain: >
+    Larger values push neighboring elements away. The space sits outside the border,
+    so the background does not fill it. Vertical margins of stacked blocks can overlap
+    into one (margin collapsing), which is why two margins do not always add up.
+    Space inside the border is Inner spacing (padding).
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/margin
+- id: gap
+  friendly: Space between items
+  technical: gap
+  group: Spacing
+  control: length
+  max: 200
+  summary: The space between the items inside a flex or grid container.
+  explain: >
+    Gap only adds space between items, never before the first or after the last one.
+    It has an effect only when Display is set to flex or grid. It is often confused
+    with margin, which is set on each item instead of once on the container.
+  docs: https://developer.mozilla.org/en-US/docs/Web/CSS/gap
