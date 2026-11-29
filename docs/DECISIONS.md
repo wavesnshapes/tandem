@@ -19,6 +19,7 @@ The single record of what is settled and what is not. Update it in the same sess
 | D11 | Tandem ships skills so the agent can build missing editors and adapters, triggered by a button. | 2026-11-29 |
 | D12 | Projects opt into conventions (schema and fixtures per component) to get the gallery, generated editors and demo data. | 2026-11-29 |
 | D13 | The owner tests setup himself on one of his own projects, in Claude Desktop, following the setup guide unaided. The agent building Tandem does not touch that project. | 2026-11-29 |
+| D14 | Tandem uses xerj's official release binary, downloaded unmodified from xerj's own release page on first run and checked against a pinned checksum. This keeps every xerj feature available. Tandem credits xerj in its README and when the sidecar starts. Background in U5 of `PHASE-0-FINDINGS.md`. | 2026-11-29 |
 
 ## Proposed (not yet confirmed by the owner)
 
@@ -32,7 +33,6 @@ The single record of what is settled and what is not. Update it in the same sess
 | P6 | License: Apache-2.0, matching xerj. | Simplest for bundling and contributions. |
 | P7 | Shared state lives in `.tandem/state/` files (source of truth) and is mirrored into xerj memory. Agents use a thin Tandem MCP server (`tandem mcp`). This answers O4. | Undo needs an ordered log with exact patches, and requests need claim and done transitions. See `PHASE-0-FINDINGS.md`. |
 | P8 | The xerj sidecar runs with `--insecure` on loopback, on its own port (9460) and data directory under `~/.tandem/`. | Simplest local setup. Any local process can then read the memory store. The alternative is auth on with the admin key. See U6. |
-| P9 | Tandem downloads the pinned xerj release on first run from xerj's GitHub releases and does not re-host it. | The release binary is not a pure Apache-2.0 build (it includes proprietary model crates, off by default). See U5. |
 | P10 | When xerj cannot be downloaded or started, `tandem dev` warns and keeps working from `.tandem/state/` files. | D7 keeps xerj required. This only decides what happens on a failure. The owner may prefer a hard stop. |
 | P11 | The local API pushes updates with server-sent events, not a websocket. | No dependency needed, and the panel only listens. |
 | P12 | Request and edit statuses gain `cancelled` and `failed`. `locate`, `canApply` and `apply` take a context argument, and `canApply` may return a reason. | Needed by the cancel button and by "say so when unsure". Formats are in the code (`packages/daemon/src/state.ts`, `packages/adapter-kit/src/index.ts`). |
@@ -53,7 +53,7 @@ claims stay in this table until they are, with what the reading found.
 | U2 | Agents can read that memory through xerj's MCP tools. | Run `xerj mcp` in a harness and test. | Read: `xerj_memory_store` and `xerj_memory_recall` exist. Not run. |
 | U3 | xerj's MCP server works in Claude Desktop and Codex. The README marked only OpenCode and Cline as tested. | Test each. | Read: xerj's README lists Claude Desktop and Codex as untested. |
 | U4 | xerj's port and data directory can be set per project, so Tandem can run it beside other instances. | Check `xerj.toml` and CLI flags. | Read: confirmed, `--port` and `--data-dir`. |
-| U5 | The bundled binary can be redistributed or downloaded on first run with only license and notice files required. | Read the license and NOTICE file. This is not legal advice. | Read: Apache-2.0 source, and the release binary also contains proprietary model crates. Owner to decide (P9). |
+| U5 | The bundled binary can be redistributed or downloaded on first run with only license and notice files required. | Read the license and NOTICE file. This is not legal advice. | Read: Apache-2.0 source, and the release binary also contains proprietary model crates. Decided: D14. |
 | U6 | xerj runs with TLS and API-key auth by default and has an `--insecure` flag for single-user local use. Decide which mode Tandem uses. | Read the security docs. | Read: confirmed. Tandem uses `--insecure` on loopback for now (P8). |
 | U7 | xerj is on a release-candidate line (v1.0.0-rc97 was seen). Decide how Tandem pins and updates versions. | Check releases. | Read: now at rc.105. Pinned with SHA-256 per platform. |
 | U8 | Some frameworks tag DOM elements with source locations in dev mode (Astro is believed to). Adapters can use this for source mapping. | Check each framework's dev output. | Not checked. No code depends on it. |

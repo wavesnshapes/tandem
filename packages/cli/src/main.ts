@@ -20,6 +20,7 @@ Usage:
   tandem check     Verify tooltips, docs links, generated editors and adapters
   tandem status    Show the detected stack, adapter, support level and pending requests
   tandem mcp       Run Tandem's MCP server on stdio (your agent harness starts this)
+  tandem notice    Show the credit and license notice for xerj
 
 Options:
   --project <dir>  The project folder (default: the current folder)

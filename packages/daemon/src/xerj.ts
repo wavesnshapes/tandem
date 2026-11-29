@@ -222,9 +222,11 @@ export function describeRecord(kind: string, record: any): string {
 
 export function readLicenseNotice(): string {
   return [
-    `Tandem downloads the unmodified xerj ${XERJ_VERSION} binary from the xerj project's GitHub releases.`,
-    'xerj is licensed under the Apache License 2.0. Its LICENSE file ships inside the downloaded archive,',
+    `Tandem's shared memory and search are powered by xerj (https://github.com/xerj-org/xerj), by the XERJ Authors.`,
+    `Tandem downloads the unmodified xerj ${XERJ_VERSION} release from the xerj project's GitHub releases and checks its checksum.`,
+    'The xerj engine source is licensed under the Apache License 2.0. Its LICENSE file ships inside the downloaded archive,',
     'and its NOTICE file is at https://github.com/xerj-org/xerj/blob/main/NOTICE.',
+    'xerj release binaries also contain proprietary model code (XERJ Query-1) from the xerj project.',
+    'It is off unless xerj is started with --facts-model-dir, and Tandem does not start it that way.',
   ].join('\n');
 }
-

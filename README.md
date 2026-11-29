@@ -26,7 +26,11 @@ tandem dev      # starts your dev server behind the Tandem proxy
 tandem open     # opens the editor window
 ```
 
-Tandem bundles [xerj](https://github.com/xerj-org/xerj) (Apache-2.0) as its local index and shared memory. You install one thing.
+Tandem uses [xerj](https://github.com/xerj-org/xerj) as its local index and shared memory. You install one thing: on the first run Tandem downloads xerj's official release from the xerj project and checks it against a pinned checksum.
+
+## Credits
+
+Shared memory and search are powered by [xerj](https://github.com/xerj-org/xerj), by the XERJ Authors. The xerj engine source is Apache-2.0. Its release binaries also contain proprietary model code from the xerj project, which stays off unless you turn it on. Run `tandem notice` for the details.
 
 ## Docs
 

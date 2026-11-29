@@ -71,8 +71,9 @@ private tree and include the proprietary "XERJ Query-1" model crates ("the model
 proprietary and ship only in release binaries"). The model is off unless `--facts-model-dir`
 is passed, and Tandem never passes it. This means the downloaded binary is not purely the
 Apache-2.0 source build. Tandem downloads the unmodified archive from xerj's own release page
-on first run and does not re-host it, which avoids redistribution, and the owner should
-decide whether that is acceptable (see P9 in `DECISIONS.md`).
+on first run and does not re-host it, which avoids redistribution. The owner chose this
+approach on 2026-11-29 (D14 in `DECISIONS.md`). Asking the xerj maintainers to confirm it
+is still worth doing.
 
 ## U6. Security mode for local use (Read)
 

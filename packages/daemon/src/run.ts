@@ -37,7 +37,7 @@ export async function runDaemon(opts: RunOptions): Promise<Running> {
   if (wantXerj) {
     try {
       xerj = await startXerj({ root: opts.root, port: config.ports.xerj, log });
-      log(`xerj is running on ${xerj.url}.`);
+      log(`Shared memory is powered by xerj (https://github.com/xerj-org/xerj), running on ${xerj.url}.`);
     } catch (err) {
       const notice = `xerj is not running (${(err as Error).message}) Shared state stays in .tandem/state/ files.`;
       notices.push(notice);
