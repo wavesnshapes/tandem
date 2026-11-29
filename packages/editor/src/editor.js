@@ -35,6 +35,9 @@ const ui = {
   selection: null, // { element, source }
   selectMode: true,
   labelMode: store.get('labels', 'friendly'),
+  /** 'element': change the selected element. 'theme': change the shared style behind the value, site-wide. */
+  scope: store.get('scope', 'element') === 'theme' ? 'theme' : 'element',
+  scopeHelpOpen: false,
   labelOverrides: store.get('labelOverrides', {}),
   search: '',
   openTooltip: null,
@@ -86,7 +89,7 @@ function sideProperty(id, side) {
 }
 
 function initOverlay() {
-  toOverlay({ type: 'init', properties: allProperties(), selectMode: ui.selectMode, selector: ui.selection?.element.selector });
+  toOverlay({ type: 'init', properties: allProperties(), selectMode: ui.selectMode, scope: ui.scope, selector: ui.selection?.element.selector });
 }
 
 window.addEventListener('message', async (e) => {
@@ -117,9 +120,12 @@ window.addEventListener('message', async (e) => {
   }
   if (msg.type === 'refresh' && ui.selection && msg.element) {
     const before = ui.selection.element;
+    const sharedChanged = JSON.stringify(before.shared ?? null) !== JSON.stringify(msg.element.shared ?? null);
     const pageChanged = before.classes.join(' ') !== msg.element.classes.join(' ') || before.text !== msg.element.text;
     ui.selection.element = msg.element;
-    updateControlValues();
+    // What is shared behind a value decides which controls are on, so the list is drawn again when it changes.
+    if (sharedChanged && ui.scope === 'theme' && !document.activeElement?.closest('#settings')) renderSettings();
+    else updateControlValues();
     if (pageChanged && onRefresh) onRefresh();
   }
   if (msg.type === 'shortcut') history(msg.action);
@@ -178,7 +184,26 @@ const previewBase = new Map();
 function previewChange(property, value) {
   if (property.startsWith('param:')) return;
   if (!previewBase.has(property)) previewBase.set(property, currentValue(property));
-  toOverlay({ type: 'preview', property, value });
+  toOverlay({ type: 'preview', property, value, scope: scopeFor(property) });
+}
+
+/** Settings of a generated editor and the element's text are never site-wide. */
+function scopeFor(property) {
+  return ui.scope === 'theme' && property !== 'text' && !property.startsWith('param:') ? 'theme' : 'element';
+}
+
+/** The shared rule or theme value behind a property of the selected element, if there is one. */
+function sharedFor(property) {
+  return ui.selection?.element.shared?.[property] ?? null;
+}
+
+function sharedHint(property) {
+  const shared = sharedFor(property);
+  if (!shared) return null;
+  const condition = shared.conditional ? ' It applies only under a condition (such as a screen size), so your agent makes this change.' : '';
+  if (shared.kind === 'token') return `Changes the theme value ${shared.name}, everywhere it is used.${condition}`;
+  const count = shared.count === 1 ? '1 element' : `${shared.count} elements`;
+  return `Changes the shared rule ${shared.selector} (${count} on this page).${condition}`;
 }
 
 /**
@@ -204,16 +229,18 @@ function waitForRefresh(ms) {
 
 function commit(property, to) {
   const selector = ui.selection?.element.selector;
+  const scope = scopeFor(property);
+  const shared = scope === 'theme' ? sharedFor(property) : null;
   commitChain = commitChain.then(async () => {
     await settled;
     // The selection may have changed while this edit waited its turn.
     if (!ui.selection || ui.selection.element.selector !== selector) return;
-    await commitNow(property, to);
+    await commitNow(property, to, scope, shared);
   });
   return commitChain;
 }
 
-async function commitNow(property, to) {
+async function commitNow(property, to, scope, shared) {
   const sel = ui.selection;
   const from = previewBase.get(property) ?? currentValue(property);
   previewBase.delete(property);
@@ -222,7 +249,8 @@ async function commitNow(property, to) {
     return;
   }
   try {
-    const result = await api('/edits', { target: sel.element, change: { property, from, to } });
+    const change = scope === 'theme' ? { property, from, to, scope, shared } : { property, from, to };
+    const result = await api('/edits', { target: sel.element, change });
     ui.server = result.state;
     ui.results.set(property, {
       path: result.path,
@@ -235,7 +263,11 @@ async function commitNow(property, to) {
     else if (sel.element.computed) sel.element.computed[property] = to;
     if (result.path === 'applied') {
       if (property.startsWith('param:')) setTimeout(() => preview.contentWindow?.location.reload(), 250);
-      else {
+      else if (scope === 'theme') {
+        // The shared style now carries the value. The preview already shows it everywhere, so it stays.
+        toOverlay({ type: 'clear-preview', property });
+        setTimeout(() => toOverlay({ type: 'refresh' }), 400);
+      } else {
         settled = waitForRefresh(2500);
         // The source now carries the value. Hot reload brings it to the page, then the preview style is dropped.
         settled.then(() => setTimeout(() => toOverlay({ type: 'clear-preview', property }), 150));
@@ -264,7 +296,8 @@ async function history(action) {
       toast(result.message);
       let reload = false;
       for (const entry of result.entries) {
-        if (entry.change.property.startsWith('param:')) reload = true;
+        // Whole-site changes touch many elements, so the preview is loaded again from the source.
+        if (entry.change.property.startsWith('param:') || entry.change.scope === 'theme') reload = true;
         else if (action === 'undo') toOverlay({ type: 'clear-preview', property: entry.change.property, restore: true });
         ui.results.delete(entry.change.property);
       }
@@ -284,7 +317,11 @@ async function cancelRequest(id) {
   try {
     const result = await api(`/requests/${id}/cancel`, {});
     ui.server = result.state;
-    renderChrome();
+    // The cancelled change was only a preview. Load the page again so it shows what the source says.
+    ui.results.clear();
+    previewBase.clear();
+    preview.contentWindow?.location.reload();
+    renderAll();
   } catch (err) {
     toast(err.message, true);
   }
@@ -383,7 +420,8 @@ function renderHistory() {
       let stateText = labels[e.status];
       if (e.status === 'pending') stateText = ui.server.agentConnected ? 'Sent to agent' : 'No agent connected';
       if (e.status === 'applied' && e.appliedBy === 'agent') stateText = 'Applied by agent';
-      const name = e.change.property.startsWith('param:') ? e.change.property.split(':')[2] : e.change.property;
+      let name = e.change.property.startsWith('param:') ? e.change.property.split(':')[2] : e.change.property;
+      if (e.change.scope === 'theme' && e.change.shared) name = `${e.change.shared.name ?? e.change.shared.selector} (whole site), ${name}`;
       return h(
         'li',
         { class: e.status, title: e.note || '' },
@@ -532,12 +570,37 @@ function renderSetting(entry, prefix = '') {
       )
     : null;
 
+  // In whole-site mode each setting says what will change, and a setting with nothing shared behind it is switched off.
+  let scopeNote = null;
+  const control = renderControl(entry, props);
+  if (ui.scope === 'theme' && !prefix) {
+    if (entry.id === 'text') {
+      scopeNote = h('p', { class: 'scope-note off', text: 'Text belongs to this element only. Switch to This element to change it.' });
+      for (const input of control.querySelectorAll('input, select')) input.disabled = true;
+    } else {
+      const lines = [];
+      for (const p of props) {
+        const hint = sharedHint(p);
+        const inputs = control.querySelectorAll(`[data-property="${p}"], [data-range-for="${p}"], [data-color-for="${p}"], [data-color-text-for="${p}"]`);
+        if (hint) lines.push(props.length > 1 ? `${p}: ${hint}` : hint);
+        else for (const input of inputs) input.disabled = true;
+      }
+      // When every side comes from the same place, say it once.
+      const hints = [...new Set(props.map((p) => sharedHint(p) ?? ''))];
+      const unique = hints.length === 1 && hints[0] ? hints : [...new Set(lines)];
+      scopeNote = unique.length
+        ? h('div', { class: 'scope-note' }, unique.map((t) => h('p', { text: t })))
+        : h('p', { class: 'scope-note off', text: 'No shared style sets this here. Switch to This element to change it.' });
+    }
+  }
+
   const r = props.map((p) => ui.results.get(p)).filter(Boolean).pop();
   const node = h(
     'div',
     { class: 'setting', role: 'group', 'aria-labelledby': `title-${key}` },
     h('div', { class: 'setting-head' }, title, swap, info, h('span', { class: 'badge-slot' }, statusBadge(props.filter((p) => ui.results.has(p)).pop()))),
-    renderControl(entry, props),
+    control,
+    scopeNote,
     h('p', { class: 'reason', text: r && r.path !== 'applied' && r.reason ? r.reason : '', hidden: !(r && r.path !== 'applied' && r.reason) }),
     tooltip,
   );
@@ -765,7 +828,42 @@ function renderLabelSwitch() {
   $('labels-technical').setAttribute('aria-pressed', String(ui.labelMode === 'technical'));
 }
 
+const SCOPE_HELP = {
+  element:
+    'This element: changes only the element you selected. Developers call this a local change or an override. If the element is part of a reused component, the change shows wherever that component is used.',
+  theme:
+    'Whole site: changes the shared style behind the value, so every place that uses it changes with it. That shared style is either a theme value (a CSS variable, also called a design token) or a shared CSS rule. Each setting says which one it will change.',
+};
+
+function renderScope() {
+  $('scope-element').setAttribute('aria-pressed', String(ui.scope === 'element'));
+  $('scope-theme').setAttribute('aria-pressed', String(ui.scope === 'theme'));
+  document.querySelector('.panel').classList.toggle('scope-theme', ui.scope === 'theme');
+  $('scope-now').textContent = ui.scope === 'theme' ? 'Applies everywhere.' : 'Applies here only.';
+  $('scope-info').setAttribute('aria-expanded', String(ui.scopeHelpOpen));
+  const help = $('scope-help');
+  help.hidden = !ui.scopeHelpOpen;
+  help.replaceChildren(
+    h('p', { text: SCOPE_HELP.element }),
+    h('p', { text: SCOPE_HELP.theme }),
+    h('a', { href: 'https://developer.mozilla.org/en-US/docs/Web/CSS/Using_CSS_custom_properties', target: '_blank', rel: 'noreferrer noopener', text: 'Read about CSS variables in the official docs' }),
+  );
+}
+
+function setScope(scope) {
+  if (ui.scope === scope) return;
+  ui.scope = scope;
+  store.set('scope', scope);
+  ui.results.clear();
+  previewBase.clear();
+  // The overlay works out what is shared behind each value and answers with a fresh snapshot.
+  toOverlay({ type: 'scope', scope });
+  renderScope();
+  renderSettings();
+}
+
 function renderAll() {
+  renderScope();
   renderChrome();
   renderSelection();
   renderSettings();
@@ -782,6 +880,12 @@ function setLabelMode(mode) {
   renderLabelSwitch();
   renderSettings();
 }
+$('scope-element').addEventListener('click', () => setScope('element'));
+$('scope-theme').addEventListener('click', () => setScope('theme'));
+$('scope-info').addEventListener('click', () => {
+  ui.scopeHelpOpen = !ui.scopeHelpOpen;
+  renderScope();
+});
 $('labels-friendly').addEventListener('click', () => setLabelMode('friendly'));
 $('labels-technical').addEventListener('click', () => setLabelMode('technical'));
 
@@ -806,6 +910,12 @@ document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) {
     e.preventDefault();
     history(e.shiftKey ? 'redo' : 'undo');
+  }
+  if (e.key === 'Escape' && ui.scopeHelpOpen) {
+    ui.scopeHelpOpen = false;
+    renderScope();
+    $('scope-info').focus();
+    return;
   }
   if (e.key === 'Escape' && ui.openTooltip) {
     const key = ui.openTooltip;

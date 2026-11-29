@@ -10,6 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Adapter, Change, ElementSnapshot, FilePatch } from '../../adapter-kit/src/index.ts';
 import { isApplicable } from '../../adapter-kit/src/index.ts';
 import { loadEditors, patchConst } from './editors.ts';
+import { patchShared } from './theme.ts';
 import type { EditEntry, EditTarget, ProjectState, StoredPatch, TargetSource, TandemRequest } from './state.ts';
 
 const GROUP_WINDOW_MS = 700;
@@ -72,6 +73,7 @@ export class Pipeline {
       last.status !== 'undone' &&
       last.target.selector === target.selector &&
       last.change.property === change.property &&
+      (last.change.scope ?? 'element') === (change.scope ?? 'element') &&
       now.getTime() - Date.parse(last.time) < GROUP_WINDOW_MS;
     const group = sameControl ? last.group : this.state.nextId('g', raw.map((e) => e.group));
 
@@ -143,6 +145,14 @@ export class Pipeline {
         by: `editor:${editorId}`,
         source: { file: setting.binding.file, line: result.line, column: 1, confidence: 'exact' },
       };
+    }
+
+    // A whole-site change targets the shared rule or theme variable, not the element's own source.
+    if (change.scope === 'theme') {
+      if (!change.shared) return { patch: null, by: null, source: null, reason: 'Nothing shared sets this value here.' };
+      const result = patchShared(this.state.root, change.shared, change.property, change.to);
+      if (!result.ok) return { patch: null, by: null, source: null, reason: result.reason };
+      return { patch: result.patch, by: 'core:css', source: { file: result.patch.file, line: result.line, column: 1, confidence: 'exact' } };
     }
 
     if (!this.adapter) {
@@ -286,7 +296,7 @@ export class Pipeline {
           const request = this.state.createRequest({
             type: 'edit',
             target: entry.target,
-            change: { property: entry.change.property, from: entry.change.to, to: entry.change.from },
+            change: { ...entry.change, from: entry.change.to, to: entry.change.from },
             note: `Undo of ${entry.id}. Put the value back exactly as it was.`,
           });
           this.onChange('request', request);

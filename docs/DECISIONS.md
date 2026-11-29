@@ -20,6 +20,7 @@ The single record of what is settled and what is not. Update it in the same sess
 | D12 | Projects opt into conventions (schema and fixtures per component) to get the gallery, generated editors and demo data. | 2026-11-29 |
 | D13 | The owner tests setup himself on one of his own projects, in Claude Desktop, following the setup guide unaided. The agent building Tandem does not touch that project. | 2026-11-29 |
 | D14 | Tandem uses xerj's official release binary, downloaded unmodified from xerj's own release page on first run and checked against a pinned checksum. This keeps every xerj feature available. Tandem credits xerj in its README and when the sidecar starts. Background in U5 of `PHASE-0-FINDINGS.md`. | 2026-11-29 |
+| D15 | The editor has two edit modes, with a toggle that is visible in every edit view: one changes the selected element only, the other changes the shared style or theme variable behind the value. Requested by the owner. Names and behavior: "Edit modes" in `EDITOR-UX.md`. | 2026-11-29 |
 
 ## Proposed (not yet confirmed by the owner)
 
@@ -38,6 +39,8 @@ The single record of what is settled and what is not. Update it in the same sess
 | P12 | Request and edit statuses gain `cancelled` and `failed`. `locate`, `canApply` and `apply` take a context argument, and `canApply` may return a reason. | Needed by the cancel button and by "say so when unsure". Formats are in the code (`packages/daemon/src/state.ts`, `packages/adapter-kit/src/index.ts`). |
 | P13 | Installer (O5) for now: clone, `npm install`, `npm run build`, `npm link`. Nothing is published. | The package scope (P5) and license (P6) are not confirmed. |
 | P14 | Two npm packages are used at runtime: `typescript` (to parse JSX and JS source for writeback) and `yaml` (dictionary and editor files). | Both are small, common and dependency-free. Listed here because the owner asked to be told about required dependencies. |
+| P15 | The two edit modes are labelled "This element" and "Whole site". | The owner asked for clearer names than "current view only" and "theme/global var". These say what will change in plain words. The technical terms (local change, CSS variable, design token) are in the info tooltip. |
+| P16 | In "Whole site" mode the core writes plain CSS itself (`appliedBy: core:css`): it changes a theme variable or a rule only when that definition is written in exactly one place in the project's own CSS files, outside any condition such as a screen size. Everything else becomes a change request that names the shared source. | Works on any stack with no adapter, and never guesses between two definitions (for example light and dark themes). |
 
 ## Unverified (check in Phase 0 before code depends on it)
 

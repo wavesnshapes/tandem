@@ -207,7 +207,8 @@ export class XerjMemory {
 export function describeRecord(kind: string, record: any): string {
   if (kind === 'edit') {
     const where = record.target?.source ? ` in ${record.target.source.file}:${record.target.source.line}` : '';
-    return `Tandem edit ${record.id}: the user changed ${record.change.property} from "${record.change.from}" to "${record.change.to}" on ${record.target.selector}${where}. Status: ${record.status}.`;
+    const shared = record.change.shared ? ` for the whole site (${record.change.shared.name ?? record.change.shared.selector})` : '';
+    return `Tandem edit ${record.id}: the user changed ${record.change.property} from "${record.change.from}" to "${record.change.to}"${shared} on ${record.target.selector}${where}. Status: ${record.status}.`;
   }
   if (kind === 'request') {
     const what = record.change ? `${record.change.property} from "${record.change.from}" to "${record.change.to}"` : record.type;

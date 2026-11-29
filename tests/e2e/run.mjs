@@ -97,12 +97,11 @@ async function staticRun(browser) {
     await frame.locator('a.button').click();
     assert.equal(new URL(page.url()).pathname, '/__tandem/', 'a click in select mode does not follow the link');
     await frame.locator('h1').click();
-    await page.waitForSelector('.selection .el');
-    assert.equal(await page.locator('.selection .el').textContent(), 'h1.hero-title');
+    await page.waitForFunction(() => document.querySelector('.selection .el')?.textContent === 'h1.hero-title');
     step('clicking an element selects it');
 
     const selection = JSON.parse(readFileSync(join(root, '.tandem/state/selection.json'), 'utf8'));
-    assert.equal(selection.element.selector, 'body > main > section > h1');
+    assert.equal(selection.element.selector, 'body > main > section:nth-of-type(1) > h1');
     assert.equal(selection.element.computed['padding-top'], '16px');
     step('the agent can read the current selection (.tandem/state/selection.json)');
 
@@ -360,9 +359,105 @@ async function editorRun(browser) {
   }
 }
 
+async function scopeRun(browser) {
+  console.log('\nThe two edit modes: This element and Whole site');
+  const root = project('static-html', 'scope');
+  const cssPath = join(root, 'style.css');
+  const original = readFileSync(cssPath, 'utf8');
+  const tandem = await startTandem(root, 4614);
+  const page = await openEditor(browser, tandem.editorUrl);
+  const frame = page.frameLocator('#preview');
+  const bg = (sel) => frame.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  const color = (sel, n = 0) => frame.locator(sel).nth(n).evaluate((el) => getComputedStyle(el).color);
+  const fontSize = (n) => frame.locator('.card').nth(n).evaluate((el) => getComputedStyle(el).fontSize);
+  try {
+    // Visible before anything is selected, and again with a selection.
+    assert.ok(await page.locator('#scope-element').isVisible());
+    assert.ok(await page.locator('#scope-theme').isVisible());
+    assert.equal(await page.locator('#scope-element').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#scope-now').textContent(), 'Applies here only.');
+    await frame.locator('a.button').click();
+    await page.waitForSelector('.selection .el');
+    await page.locator('#settings').evaluate((el) => el.closest('.panel').scrollTo(0, 99999));
+    assert.ok(await page.locator('#scope-theme').isVisible(), 'the toggle stays in view when the panel is scrolled');
+    await page.locator('#settings').evaluate((el) => el.closest('.panel').scrollTo(0, 0));
+    step('the edit mode toggle is always visible and starts on "This element"');
+
+    await page.locator('#scope-info').click();
+    assert.match(await page.locator('#scope-help').textContent(), /This element/);
+    assert.match(await page.locator('#scope-help').textContent(), /Whole site/);
+    await page.keyboard.press('Escape');
+    assert.ok(await page.locator('#scope-help').isHidden());
+
+    await page.locator('#scope-theme').click();
+    assert.equal(await page.locator('#scope-theme').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#scope-now').textContent(), 'Applies everywhere.');
+    await setting(page, 'background-color').locator('.scope-note').waitFor();
+    assert.match(await setting(page, 'background-color').locator('.scope-note').textContent(), /--brand/);
+    assert.match(await setting(page, 'text').locator('.scope-note').textContent(), /Text belongs to this element only/);
+    assert.ok(await setting(page, 'text').locator('input, textarea').first().isDisabled());
+    assert.match(await setting(page, 'width').locator('.scope-note').textContent(), /No shared style sets this here/);
+    assert.ok(await setting(page, 'width').locator('input').first().isDisabled());
+    await page.screenshot({ path: join(out, '7-whole-site-mode.png') });
+    step('in "Whole site" each setting names the theme variable or shared rule it will change, and settings with nothing shared are switched off');
+
+    // Theme variable: one edit, every user of the variable follows, one value in the source.
+    const bgText = setting(page, 'background-color').locator('input[type=text]');
+    await bgText.fill('#1d4ed8');
+    await bgText.press('Enter');
+    await setting(page, 'background-color').locator('.badge.applied, .badge.ok').first().waitFor();
+    assert.equal(readFileSync(cssPath, 'utf8'), original.replace('--brand: #0f766e', '--brand: #1d4ed8'));
+    assert.equal(await bg('a.button'), 'rgb(29, 78, 216)');
+    assert.equal(await color('.card-name', 0), 'rgb(29, 78, 216)');
+    assert.equal(await color('.card-name', 2), 'rgb(29, 78, 216)');
+    await page.locator('#history li', { hasText: '--brand (whole site)' }).waitFor();
+    await page.screenshot({ path: join(out, '8-whole-site-theme-variable.png') });
+    step('a "Whole site" color edit rewrites the theme variable once, and everything that uses it changes');
+
+    // Shared rule: all three cards follow.
+    await frame.locator('.card').first().click({ position: { x: 3, y: 3 } });
+    await page.waitForFunction(() => document.querySelector('.selection .el')?.textContent === 'div.card');
+    await setting(page, 'font-size').locator('.scope-note').waitFor();
+    assert.match(await setting(page, 'font-size').locator('.scope-note').textContent(), /\.card/);
+    assert.match(await setting(page, 'font-size').locator('.scope-note').textContent(), /3/);
+    await drag(setting(page, 'font-size').locator('input[type=range]'), ['17', '18', '20']);
+    await until(() => readFileSync(cssPath, 'utf8').includes('font-size: 20px'));
+    assert.deepEqual([await fontSize(0), await fontSize(1), await fontSize(2)], ['20px', '20px', '20px']);
+    assert.equal(readFileSync(cssPath, 'utf8'), original.replace('--brand: #0f766e', '--brand: #1d4ed8').replace('font-size: 16px', 'font-size: 20px'));
+    step('a "Whole site" edit on a shared rule changes the rule, and every element it styles follows');
+
+    // Undo both, by keyboard.
+    await page.locator('#undo').click();
+    await until(() => readFileSync(cssPath, 'utf8').includes('font-size: 16px'));
+    await page.locator('#undo').click();
+    await until(() => readFileSync(cssPath, 'utf8') === original);
+    await frame.locator('a.button').waitFor();
+    await until(async () => (await bg('a.button')) === 'rgb(15, 118, 110)');
+    assert.equal(await fontSize(1), '16px');
+    step('undo puts whole-site edits back, in the source and on the page');
+
+    // The mode is remembered, and switching back edits one element only.
+    await page.reload();
+    await page.waitForFunction(() => window.__tandem?.ui.entries.length > 0);
+    assert.equal(await page.locator('#scope-theme').getAttribute('aria-pressed'), 'true', 'the mode is remembered');
+    await page.locator('#scope-element').click();
+    await frame.locator('.card').first().click({ position: { x: 3, y: 3 } });
+    await page.waitForFunction(() => document.querySelector('.selection .el')?.textContent === 'div.card');
+    assert.equal(await setting(page, 'font-size').locator('.scope-note').count(), 0);
+    await drag(setting(page, 'font-size').locator('input[type=range]'), ['22']);
+    assert.deepEqual([await fontSize(0), await fontSize(1)], ['22px', '16px']);
+    assert.equal(readFileSync(cssPath, 'utf8'), original, 'with no adapter, a one-element edit goes to the agent and the source is untouched');
+    step('the mode is remembered, and "This element" changes only the selected element');
+  } finally {
+    await page.close();
+    await tandem.stop();
+  }
+}
+
 const browser = await chromium.launch();
 try {
   await staticRun(browser);
+  await scopeRun(browser);
   await reactRun(browser);
   await editorRun(browser);
   console.log(`\n${results.length} checks passed. Screenshots are in tests/e2e/out/.`);

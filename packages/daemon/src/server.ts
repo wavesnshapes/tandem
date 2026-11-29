@@ -11,7 +11,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import net from 'node:net';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Adapter, ElementSnapshot } from '../../adapter-kit/src/index.ts';
+import type { Adapter, Change, ElementSnapshot } from '../../adapter-kit/src/index.ts';
 import { GROUP_ORDER, loadDictionary } from '../../dictionary/src/index.ts';
 import { loadEditors } from './editors.ts';
 import { Pipeline } from './pipeline.ts';
@@ -204,7 +204,17 @@ export function createDaemon(opts: DaemonOptions): Daemon {
       if (!isSnapshot(body.target) || !c || typeof c.property !== 'string' || typeof c.to !== 'string') {
         return sendJson(res, 400, { error: 'An edit needs a target snapshot and a change.' });
       }
-      const result = await spaced(() => pipeline.commit({ target: body.target, change: { property: c.property, from: String(c.from ?? ''), to: c.to } }));
+      const change: Change = { property: c.property, from: String(c.from ?? ''), to: c.to };
+      if (c.scope === 'theme') {
+        change.scope = 'theme';
+        const sh = c.shared;
+        if (sh && sh.kind === 'token' && typeof sh.name === 'string' && /^--[\w-]+$/.test(sh.name)) {
+          change.shared = { kind: 'token', name: sh.name, selector: typeof sh.selector === 'string' ? sh.selector : undefined, conditional: !!sh.conditional };
+        } else if (sh && sh.kind === 'rule' && typeof sh.selector === 'string') {
+          change.shared = { kind: 'rule', selector: sh.selector, count: Number(sh.count) || undefined, conditional: !!sh.conditional };
+        }
+      }
+      const result = await spaced(() => pipeline.commit({ target: body.target, change }));
       return sendJson(res, 200, { ...result, state: snapshotState() });
     }
     if (method === 'POST' && path === '/undo') return sendJson(res, 200, { ...(await spaced(() => pipeline.undo())), state: snapshotState() });

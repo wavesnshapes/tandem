@@ -13,6 +13,8 @@ If the MCP tools are not available, read the files directly.
 2. **Apply pending change requests.** At the start of a task, and whenever the user says
    they changed something in the editor, call `tandem_list_requests`. Follow the
    `tandem-apply-requests` skill (`.tandem/skills/tandem-apply-requests/SKILL.md`).
+   A request with `change.scope: "theme"` asks for the shared style (a theme variable or
+   a shared rule) to change, not the single element.
 3. **"This" means the selection.** When the user refers to an element without naming it,
    call `tandem_get_selection` (or read `.tandem/state/selection.json`).
 4. **Build requests.** A request of type `build-editor` or `build-adapter` is handled with

@@ -10,6 +10,7 @@ The sections below are the plan. Where the build firmed something up, the code i
 - Agents connect through `tandem mcp`, a stdio MCP server with the tools `tandem_get_selection`, `tandem_list_edits`, `tandem_list_requests`, `tandem_claim_request`, `tandem_complete_request` and `tandem_status`.
 - The editor and the local API are served by the proxy under `/__tandem/`.
 - Data formats: `packages/daemon/src/state.ts`. Adapter interface: `packages/adapter-kit/src/index.ts`. Generated editor format: `skills/tandem-build-editor/SKILL.md`.
+- Edit modes: a change may carry `"scope": "theme"` and `"shared"` (a theme variable `{ "kind": "token", "name": "--brand" }` or a rule `{ "kind": "rule", "selector": ".card" }`). The overlay finds the shared source by testing which CSS rule decides the value. `packages/daemon/src/theme.ts` writes it when the definition is in exactly one place (`appliedBy: "core:css"`), before any adapter is asked. Otherwise the request carries the same fields. See D15 and P16 in `DECISIONS.md`.
 - `.tandem/` also holds `skills/` (installed by `tandem init`) and `state/` (ignored by git).
 
 ## Overview

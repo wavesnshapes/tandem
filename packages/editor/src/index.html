@@ -25,6 +25,17 @@
       <aside class="panel" aria-label="Inspector">
         <div id="notices"></div>
         <section id="selection" class="selection" aria-live="polite"></section>
+        <div class="scope-bar">
+          <div class="scope-row">
+            <div class="segmented" role="group" aria-label="What a change applies to">
+              <button id="scope-element" type="button" aria-pressed="true" title="Change only the selected element">This element</button>
+              <button id="scope-theme" type="button" aria-pressed="false" title="Change the shared style, everywhere it is used">Whole site</button>
+            </div>
+            <button id="scope-info" class="icon info" type="button" aria-label="About the two edit modes" aria-expanded="false" aria-controls="scope-help">i</button>
+            <span id="scope-now" class="scope-now" aria-live="polite"></span>
+          </div>
+          <div id="scope-help" class="tooltip" role="note" hidden></div>
+        </div>
         <div class="panel-tools">
           <input id="search" type="search" placeholder="Search settings by either name" aria-label="Search settings" />
           <div class="segmented" role="group" aria-label="Names shown for settings">

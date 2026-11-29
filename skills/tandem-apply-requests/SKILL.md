@@ -33,6 +33,23 @@ it in words, so nothing is left to interpret.
    computed at runtime), complete it with `status: "failed"` and one plain sentence saying
    why. Do not guess.
 
+## Whole-site changes
+
+A request with `change.scope: "theme"` was made in the editor's "Whole site" mode. The
+user wants the shared style changed, not the one element.
+
+- `change.shared.kind: "token"` names a theme variable in `change.shared.name` (for
+  example `--brand`). Change the value where that variable is defined. Do not touch the
+  element or the rules that use the variable.
+- `change.shared.kind: "rule"` names a CSS selector in `change.shared.selector`. Change
+  `change.property` in that rule, or in the place that generates it.
+- The request's `note` says why Tandem did not write it itself, usually because the
+  definition exists in more than one place (light and dark themes, a screen size) or
+  comes from a framework's defaults. If it is unclear which definition the user means,
+  change the one that is active for what the user was looking at (`change.from` is the
+  value they saw), and say which one you changed in `result`.
+- Never apply a whole-site request as a change to the single element.
+
 ## Rules
 
 - A request whose `status` is `cancelled` was withdrawn by the user. Leave it alone.

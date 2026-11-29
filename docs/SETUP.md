@@ -64,6 +64,11 @@ Your browser opens the editor: your site on the left, the inspector on the right
 4. To let your agent apply waiting changes, tell it: "apply my Tandem edits".
 5. Undo with the Undo button or Ctrl+Z (Cmd+Z on a Mac). Tandem's undo is its own history. It never touches git.
 
+Above the settings there is a switch with two edit modes:
+
+- **This element** changes only the element you selected.
+- **Whole site** changes the shared style behind the value (a theme variable or a shared CSS rule), so every place that uses it changes too. Each setting tells you what it will change. Settings with nothing shared behind them are switched off in this mode.
+
 Every setting has an **i** button that explains it and links to the official docs, and a
 swap button (shown when you hover or focus the title) that switches between the friendly
 label and the technical term. The Friendly and Technical switch at the top changes all of them.

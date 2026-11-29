@@ -41,6 +41,8 @@ Done when:
 - [x] Every setting comes from the property dictionary and has a friendly label, technical term, tooltip and docs link. (browser run)
 - [x] Label swap works per setting and panel-wide, is remembered, and works by keyboard. (browser run. Touch was not tested)
 - [x] Search finds a setting by either name. (browser run)
+- [x] A toggle between "This element" and "Whole site" is visible in every edit view, stays in view while scrolling, and is remembered. (browser run. Added on the owner's request, D15)
+- [x] In "Whole site" each setting names the theme variable or shared rule it will change, and settings with nothing shared are switched off. (browser run)
 
 ## Phase 3: Edit pipeline (universal writeback)
 
@@ -51,6 +53,8 @@ Done when:
 - [ ] The shipped agent instructions make the agent apply pending requests and mark them done. (Open: the instructions and skill are written and installed. No agent has been run with them.)
 - [x] Undo and redo work, a drag is one step, and history survives a restart. (`npm test` and the browser run)
 - [x] Undo is refused with a clear message when the code changed underneath. (`npm test` and the browser run)
+- [x] A "Whole site" edit rewrites the one theme variable or shared CSS rule behind the value, every element using it follows, and undo puts it back. (`npm test` and the browser run, plain CSS project)
+- [ ] "Whole site" edits work on a Tailwind theme and on a hot-reloading dev server. (Open: only tried on the plain HTML and CSS sample. Tailwind's default theme values are not in the project's files, so those go to the agent.)
 
 ## Phase 4: Adapter interface and first adapter
 

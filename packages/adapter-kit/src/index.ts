@@ -41,6 +41,8 @@ export interface ElementSnapshot {
   computed?: Record<string, string>;
   /** Source locations the framework left in the DOM, if any. */
   sourceHints?: SourceHint[];
+  /** For each property, the shared rule or theme variable its value comes from, when there is one. */
+  shared?: Record<string, SharedSource>;
 }
 
 export interface SourceLocation {
@@ -54,11 +56,25 @@ export interface SourceLocation {
   data?: unknown;
 }
 
+/**
+ * Where a value comes from when it is shared: a theme variable (a CSS custom
+ * property) or a CSS rule that styles every element matching its selector.
+ */
+export type SharedSource =
+  | { kind: 'token'; name: string; selector?: string; conditional?: boolean }
+  | { kind: 'rule'; selector: string; count?: number; conditional?: boolean };
+
 export interface Change {
   /** A property dictionary id such as "padding-top", or "text". */
   property: string;
   from: string;
   to: string;
+  /**
+   * "element" (the default) changes the selected element only.
+   * "theme" changes the shared source named in `shared`, everywhere it is used.
+   */
+  scope?: 'element' | 'theme';
+  shared?: SharedSource;
 }
 
 export interface Edit {

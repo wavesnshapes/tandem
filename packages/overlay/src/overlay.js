@@ -24,6 +24,12 @@
   /** Inline values the page had before a preview touched them: element -> Map(property -> value). */
   const previews = new Map();
   let textPreview = null;
+  /** "element" edits the selected element. "theme" edits the shared rule or theme variable behind a value. */
+  let scope = 'element';
+  /** For the selected element: property -> { info, rule } describing the shared source of its value. */
+  let sharedSources = new Map();
+  /** Whole-site previews in place: property -> function that puts the old value back. */
+  const themePreviews = new Map();
 
   // The overlay's own elements live in a shadow root so page styles cannot reach them.
   const host = document.createElement('tandem-overlay');
@@ -123,6 +129,117 @@
     return el.textContent;
   }
 
+  /** Every style rule that applies right now, in document order. Rules in other origins cannot be read and are skipped. */
+  function activeRules() {
+    const out = [];
+    const walk = (list, conditional) => {
+      for (const rule of list) {
+        if (rule instanceof CSSStyleRule) out.push({ rule, conditional });
+        else if (rule instanceof CSSMediaRule) {
+          if (matchMedia(rule.conditionText).matches) walk(rule.cssRules, true);
+        } else if (typeof CSSContainerRule !== 'undefined' && rule instanceof CSSContainerRule) walk(rule.cssRules, true);
+        else if (rule instanceof CSSSupportsRule) walk(rule.cssRules, true);
+        else if (rule.cssRules && !(rule instanceof CSSKeyframesRule)) walk(rule.cssRules, conditional);
+      }
+    };
+    for (const sheet of document.styleSheets) {
+      try {
+        walk(sheet.cssRules, !!(sheet.media && sheet.media.length && !matchMedia(sheet.media.mediaText).matches));
+      } catch {
+        // A stylesheet from another origin.
+      }
+    }
+    return out;
+  }
+
+  const PROBES = ['1px', '7px', 'rgb(1, 2, 3)', '0.37', '700', '300', 'none', 'flex', 'block', 'right', 'center', 'column', 'row', 'italic', 'normal', 'uppercase', 'underline', 'dashed', 'solid', 'hidden', 'visible', 'wrap', 'nowrap', 'flex-end'];
+
+  /**
+   * Find, for each property, the rule that really decides the element's value.
+   * A rule is the deciding one when changing the property in it changes what the
+   * element shows. The rule is put back at once.
+   */
+  function findSharedSources(el) {
+    const found = new Map();
+    const matched = activeRules().filter(({ rule }) => {
+      try {
+        return el.matches(rule.selectorText);
+      } catch {
+        return false;
+      }
+    });
+    if (matched.length === 0) return found;
+    const cs = getComputedStyle(el);
+    for (const prop of PROPS) {
+      const candidates = matched.filter(({ rule }) => rule.style.getPropertyValue(prop) !== '');
+      if (candidates.length === 0) continue;
+      const shown = cs.getPropertyValue(prop);
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        const { rule, conditional } = candidates[i];
+        const declared = rule.style.getPropertyValue(prop).trim();
+        const priority = rule.style.getPropertyPriority(prop);
+        const saved = rule.style.cssText;
+        rule.style.removeProperty(prop);
+        let decides = getComputedStyle(el).getPropertyValue(prop) !== shown;
+        // Taking it out can leave the same look (the rule repeats the default). Then try other values in its place.
+        for (let k = 0; !decides && k < PROBES.length; k++) {
+          if (!CSS.supports(prop, PROBES[k])) continue;
+          rule.style.setProperty(prop, PROBES[k], priority);
+          decides = getComputedStyle(el).getPropertyValue(prop) !== shown;
+        }
+        rule.style.cssText = saved;
+        if (!decides) continue;
+        const token = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/.exec(declared);
+        let count = 0;
+        try {
+          count = document.querySelectorAll(rule.selectorText).length;
+        } catch {
+          count = 0;
+        }
+        const info = token
+          ? { kind: 'token', name: token[1], selector: rule.selectorText, conditional }
+          : { kind: 'rule', selector: rule.selectorText, count, conditional };
+        found.set(prop, { info, rule, priority });
+        break;
+      }
+    }
+    return found;
+  }
+
+  function refreshSharedSources() {
+    sharedSources = scope === 'theme' && selected && selected.isConnected ? findSharedSources(selected) : new Map();
+  }
+
+  function previewShared(property, value) {
+    const source = sharedSources.get(property);
+    if (!source) return;
+    if (!themePreviews.has(property)) {
+      if (source.info.kind === 'token') {
+        const root = document.documentElement;
+        const old = root.style.getPropertyValue(source.info.name);
+        themePreviews.set(property, () => (old ? root.style.setProperty(source.info.name, old) : root.style.removeProperty(source.info.name)));
+      } else {
+        const saved = source.rule.style.cssText;
+        themePreviews.set(property, () => (source.rule.style.cssText = saved));
+      }
+    }
+    if (source.info.kind === 'token') document.documentElement.style.setProperty(source.info.name, value);
+    else source.rule.style.setProperty(property, value, source.priority);
+  }
+
+  function restoreShared(property) {
+    const restore = themePreviews.get(property);
+    if (!restore) return false;
+    themePreviews.delete(property);
+    try {
+      restore();
+    } catch {
+      // The stylesheet was replaced by a hot reload, which already removed the preview.
+    }
+    if (document.documentElement.getAttribute('style') === '') document.documentElement.removeAttribute('style');
+    return true;
+  }
+
   function snapshot(el) {
     const cs = getComputedStyle(el);
     const computed = {};
@@ -144,12 +261,14 @@
       attributes,
       computed,
       sourceHints: sourceHints(el),
+      shared: el === selected && sharedSources.size ? Object.fromEntries([...sharedSources].map(([p, v]) => [p, v.info])) : undefined,
     };
   }
 
   function select(el) {
     selected = el;
     lastSelector = el ? selectorFor(el) : null;
+    refreshSharedSources();
     refreshBoxes();
     send({ type: 'select', element: el ? snapshot(el) : null, url: location.pathname + location.search });
   }
@@ -238,6 +357,7 @@
       case 'init':
         for (const p of msg.properties || []) PROPS.add(p);
         selectMode = msg.selectMode !== false;
+        scope = msg.scope === 'theme' ? 'theme' : 'element';
         document.documentElement.style.cursor = selectMode ? 'default' : '';
         send({ type: 'ready', url: location.pathname + location.search });
         if (msg.selector) {
@@ -251,10 +371,17 @@
         hovered = null;
         refreshBoxes();
         break;
+      case 'scope':
+        scope = msg.scope === 'theme' ? 'theme' : 'element';
+        refreshSharedSources();
+        if (selected && selected.isConnected) send({ type: 'refresh', element: snapshot(selected) });
+        break;
       case 'preview': {
         // Show a change on the live page before it reaches the code.
         if (!selected) break;
-        if (msg.property === 'text') {
+        if (msg.scope === 'theme') {
+          previewShared(msg.property, msg.value);
+        } else if (msg.property === 'text') {
           if (!textPreview || textPreview.el !== selected) textPreview = { el: selected, original: selected.textContent };
           selected.textContent = msg.value;
         } else {
@@ -266,8 +393,14 @@
       }
       case 'clear-preview':
         // The source now carries the value (or the edit was undone), so the inline preview goes away.
-        if (msg.all) clearAllPreviews();
-        else if (selected) {
+        if (msg.all) {
+          clearAllPreviews();
+          for (const p of [...themePreviews.keys()]) restoreShared(p);
+        } else if (themePreviews.has(msg.property)) {
+          // A whole-site preview stays once the source carries it. It is put back only on undo or cancel.
+          if (msg.restore) restoreShared(msg.property);
+          else themePreviews.delete(msg.property);
+        } else if (selected) {
           if (msg.property === 'text') {
             if (textPreview && msg.restore && textPreview.el.isConnected) textPreview.el.textContent = textPreview.original;
             textPreview = null;
@@ -285,6 +418,7 @@
         select(null);
         break;
       case 'refresh':
+        refreshSharedSources();
         if (selected && selected.isConnected) send({ type: 'refresh', element: snapshot(selected) });
         break;
     }

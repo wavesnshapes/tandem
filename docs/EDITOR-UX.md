@@ -55,6 +55,22 @@ docs: https://developer.mozilla.org/en-US/docs/Web/CSS/padding
 
 Generated editors add entries in the same format, with docs links to the relevant library (for example the three.js documentation).
 
+## Edit modes
+
+Every edit view shows a two-way toggle above the settings. It stays in view while the panel scrolls, and the choice is remembered.
+
+- **This element**: the change applies to the selected element only. This is the default.
+- **Whole site**: the change applies to the shared style behind the value, so every place that uses it changes too. The shared style is either a theme variable (a CSS variable, also called a design token) or a shared CSS rule.
+
+Rules for "Whole site":
+
+- The bar turns amber and says "Applies everywhere.", so the mode is never a surprise.
+- Each setting says what it will change before the user touches it, for example "Changes the theme value --brand, everywhere it is used." or "Changes the shared rule .card (3 elements on this page)."
+- A setting with nothing shared behind it is switched off, with a line that says to switch to "This element". Text is always per element.
+- The live preview shows the change everywhere it will land, not only on the selected element.
+- The history list marks these edits with "(whole site)" and the name of what was changed.
+- The info button next to the toggle explains both modes, gives the technical terms, and links to the official docs for CSS variables.
+
 ## Undo and history
 
 - Undo and redo act on Tandem's edit log. They are not git operations.
