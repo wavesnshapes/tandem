@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test --test-reporter=spec \"tests/*.test.ts\"",
     "test:e2e": "node tests/e2e/run.mjs",
+    "pack:extension": "npm run build && node scripts/pack-extension.mjs",
     "tandem": "node packages/cli/src/main.ts"
   },
   "dependencies": {

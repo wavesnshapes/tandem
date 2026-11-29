@@ -3,6 +3,25 @@
 Tandem runs on your own machine, beside your project and your AI coding agent.
 You need Node.js 22.18 or newer and git.
 
+There are two ways to install it. Use the extension if you work in Claude Desktop.
+Use the command line (sections 1 to 3) for Claude Code, Cursor, Codex or anything else.
+
+## Claude Desktop extension (no terminal)
+
+1. Get `tandem.mcpb`. Until there is a download page, build it once: clone the repository, then run `npm install` and `npm run pack:extension`. The file is `build/tandem.mcpb`.
+2. In Claude Desktop, open Settings, then Extensions, and drag the file in (or double-click the file). Choose Install.
+3. Optional: pick a default project folder in the extension's settings.
+4. In a chat, say: "Open /path/to/my/project in Tandem".
+
+The first time, Tandem sets the project up (the same files `tandem init` writes into the
+project, and nothing in your app settings), starts your dev server and gives Claude the
+editor address. Claude shows it in its built-in browser when it can, and otherwise opens
+your default browser. Everything stops when you quit Claude Desktop, or when you say
+"stop Tandem". Then continue at section 4.
+
+If your project was set up earlier with `tandem init`, remove the `tandem-...` entry it
+added to Claude Desktop's settings file, so the tools do not appear twice.
+
 ## 1. Install Tandem (once)
 
 There is no published package yet, so install from the repository:

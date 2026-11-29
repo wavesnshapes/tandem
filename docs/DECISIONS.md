@@ -21,6 +21,7 @@ The single record of what is settled and what is not. Update it in the same sess
 | D13 | The owner tests setup himself on one of his own projects, in Claude Desktop, following the setup guide unaided. The agent building Tandem does not touch that project. | 2026-11-29 |
 | D14 | Tandem uses xerj's official release binary, downloaded unmodified from xerj's own release page on first run and checked against a pinned checksum. This keeps every xerj feature available. Tandem credits xerj in its README and when the sidecar starts. Background in U5 of `PHASE-0-FINDINGS.md`. | 2026-11-29 |
 | D15 | The editor has two edit modes, with a toggle that is visible in every edit view: one changes the selected element only, the other changes the shared style or theme variable behind the value. Requested by the owner. Names and behavior: "Edit modes" in `EDITOR-UX.md`. | 2026-11-29 |
+| D16 | Tandem ships as a Claude Desktop extension (an MCP bundle, `.mcpb`) as its plugin form: one file to install, no terminal. The owner chose this over an npm package and a Claude Code plugin. The CLI stays for other harnesses. This settles the Claude Desktop part of O5. | 2026-11-29 |
 
 ## Proposed (not yet confirmed by the owner)
 
@@ -41,6 +42,9 @@ The single record of what is settled and what is not. Update it in the same sess
 | P14 | Two npm packages are used at runtime: `typescript` (to parse JSX and JS source for writeback) and `yaml` (dictionary and editor files). | Both are small, common and dependency-free. Listed here because the owner asked to be told about required dependencies. |
 | P15 | The two edit modes are labelled "This element" and "Whole site". | The owner asked for clearer names than "current view only" and "theme/global var". These say what will change in plain words. The technical terms (local change, CSS variable, design token) are in the info tooltip. |
 | P16 | In "Whole site" mode the core writes plain CSS itself (`appliedBy: core:css`): it changes a theme variable or a rule only when that definition is written in exactly one place in the project's own CSS files, outside any condition such as a screen size. Everything else becomes a change request that names the shared source. | Works on any stack with no adapter, and never guesses between two definitions (for example light and dark themes). |
+| P17 | The extension runs the Tandem daemon inside its own MCP server process, one per opened project, and stops them when Claude Desktop ends the server. It adds the tools `tandem_open` and `tandem_stop`, and every tool takes an optional `project` folder. | No terminal and no leftover processes. One install serves every project. |
+| P18 | `tandem_open` returns the editor address and asks Claude to show it in Claude's built-in browser pane, with the default browser as the fallback (`"show": "browser"`). | An extension is an MCP server. It cannot open a pane in Claude Desktop itself, only Claude can, with its own browser tools. See U10. |
+| P19 | The extension's author field is the repository owner's GitHub handle, and it carries no license field until O2 is settled. | The manifest requires an author name. |
 
 ## Unverified (check in Phase 0 before code depends on it)
 
@@ -61,6 +65,8 @@ claims stay in this table until they are, with what the reading found.
 | U7 | xerj is on a release-candidate line (v1.0.0-rc97 was seen). Decide how Tandem pins and updates versions. | Check releases. | Read: now at rc.105. Pinned with SHA-256 per platform. |
 | U8 | Some frameworks tag DOM elements with source locations in dev mode (Astro is believed to). Adapters can use this for source mapping. | Check each framework's dev output. | Not checked. No code depends on it. |
 | U9 | xerj's optional reranking sends result text to an external service and is off by default. Tandem keeps it off. | Confirm the default and the setting name. | Read: inert without a provider key, and `rerank.enabled` defaults to true. Tandem withholds the key. |
+| U10 | Claude's built-in browser pane in Claude Desktop can open a `localhost` address served on the same computer, so the Tandem editor can show inside Claude. | Install the extension, ask Claude to open a project in Tandem, and see where the editor appears. | 2026-11-29: not tried, there is no Claude Desktop in the build environment. Known: the pane cannot reach a server that runs on another machine. Here the server runs on the user's own computer. |
+| U11 | Claude Desktop starts a `node` type extension with its own Node.js when none is installed, in a version that runs Tandem. | Install the extension on a computer without Node.js. | 2026-11-29: not tried. The packed extension was run on Node 22 and 24. The manifest asks for 20 or newer, which is untested. |
 
 ## Open
 
@@ -70,5 +76,5 @@ claims stay in this table until they are, with what the reading found.
 | O2 | Final license (see P6). |
 | O3 | Whether to keep the bare name "Tandem" given the earlier Tandem Code project (see `PRIOR-ART.md`), or use a compound such as "xerj tandem". Trademarks have not been checked. |
 | O4 | Whether `.tandem/` state files are needed alongside xerj memory (depends on U1 and U2). Proposed answer: P7. |
-| O5 | How the installer is delivered: a shell script, an npm package, or both. Interim: P13. |
+| O5 | How the installer is delivered: a shell script, an npm package, or both. Interim: P13. Claude Desktop: D16. |
 | O6 | The build ran ahead of the plan: on 2026-11-29 the owner asked for the build to start, and Phases 1 to 5 were built while Phase 0 still has open boxes (the live xerj and Claude Desktop checks). Whether to keep building or close Phase 0 first. |

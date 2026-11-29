@@ -18,6 +18,7 @@ Status: Phases 1 to 4 are built and Phase 5 is partly built, ahead of Phase 0, w
 
 - `npm test`: unit and integration tests. Run it before every commit.
 - `npm run typecheck`, `npm run build`.
+- `npm run pack:extension`: builds the Claude Desktop extension, `build/tandem.mcpb`.
 - `npm run test:e2e`: real-browser run on the sample apps (after a build, needs Playwright and network).
 
 ## How to work

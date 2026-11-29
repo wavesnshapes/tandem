@@ -11,9 +11,9 @@ import type { Readable, Writable } from 'node:stream';
 import { ProjectState, readConfig } from './state.ts';
 import type { RequestStatus } from './state.ts';
 
-const PROTOCOL_VERSION = '2025-06-18';
+export const PROTOCOL_VERSION = '2025-06-18';
 
-const TOOLS = [
+export const TOOLS = [
   {
     name: 'tandem_get_selection',
     description:

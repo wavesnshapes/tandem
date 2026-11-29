@@ -1,0 +1,272 @@
+#!/usr/bin/env node
+/**
+ * Tandem as a Claude Desktop extension (an MCP bundle, `.mcpb`).
+ *
+ * `tandem mcp` serves one project and expects `tandem dev` to run in a terminal.
+ * This server needs no terminal: it is installed once, serves any project folder,
+ * sets a project up on first use, and runs the Tandem daemon inside its own process.
+ * When Claude Desktop quits, the daemon and the dev server stop with it.
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import type { Readable, Writable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
+import { init } from '../../cli/src/init.ts';
+import { callTool, PROTOCOL_VERSION, TOOLS } from '../../daemon/src/mcp.ts';
+import { runDaemon } from '../../daemon/src/run.ts';
+import type { Running } from '../../daemon/src/run.ts';
+import { ProjectState, readConfig } from '../../daemon/src/state.ts';
+
+const PROJECT_ARG = {
+  type: 'string',
+  description: 'Absolute path of the project folder. Leave it out to use the project opened last (or the default folder from the extension settings).',
+};
+
+export const EXTENSION_TOOLS = [
+  {
+    name: 'tandem_open',
+    description:
+      'Open a project in the Tandem visual editor. Use it when the user says "open this in Tandem", "let me edit this visually" or similar. ' +
+      'It sets the project up on first use, starts the project\'s dev server behind Tandem, and returns the editor address. ' +
+      'Then show that address to the user inside Claude: if you have built-in browser tools (preview_start or navigate), open the address there. ' +
+      'If you have no such tools, call this again with "show": "browser" to open the user\'s default browser.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: PROJECT_ARG,
+        show: {
+          type: 'string',
+          enum: ['claude', 'browser'],
+          description: '"claude" (default) returns the address for you to open in Claude\'s built-in browser. "browser" opens the user\'s default browser.',
+        },
+      },
+    },
+  },
+  {
+    name: 'tandem_stop',
+    description: 'Stop the Tandem editor and the dev server this extension started for a project.',
+    inputSchema: { type: 'object', properties: { project: PROJECT_ARG } },
+  },
+  ...TOOLS.map((t) => ({ ...t, inputSchema: { ...t.inputSchema, properties: { ...t.inputSchema.properties, project: PROJECT_ARG } } })),
+];
+
+export interface ExtensionOptions {
+  /** The default project folder from the extension settings, if the user chose one. */
+  defaultProject?: string;
+  /** Start xerj with the daemon. Tests turn it off. */
+  xerj?: boolean;
+  /** Port for the Tandem proxy. Tests pass 0 for any free port. */
+  proxyPort?: number;
+  openBrowser?: (url: string) => void;
+  log?: (line: string) => void;
+}
+
+function openInBrowser(url: string): void {
+  const [cmd, args] =
+    process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
+  const child = spawn(cmd as string, args as string[], { stdio: 'ignore', detached: true });
+  child.on('error', () => {});
+  child.unref();
+}
+
+/**
+ * Apps started from the Dock or Start menu get a short PATH, without the folders where
+ * node version managers and package managers live. The project's dev command needs those,
+ * so take the PATH the user's own shell would have.
+ */
+export function loginShellPath(env = process.env, platform = process.platform): string | null {
+  if (platform === 'win32') return null;
+  const shell = env.SHELL || '/bin/sh';
+  try {
+    const out = execFileSync(shell, ['-ilc', 'printf "\\n__TANDEM_PATH__%s\\n" "$PATH"'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const line = out.split('\n').find((l) => l.startsWith('__TANDEM_PATH__'));
+    const path = line?.slice('__TANDEM_PATH__'.length).trim();
+    return path || null;
+  } catch {
+    return null;
+  }
+}
+
+function alive(pid: unknown): boolean {
+  if (typeof pid !== 'number') return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export class Extension {
+  private running = new Map<string, Running>();
+  private starting = new Map<string, Promise<Running>>();
+  private current: string | null = null;
+  private opts: ExtensionOptions;
+  private pathFixed = false;
+
+  constructor(opts: ExtensionOptions = {}) {
+    this.opts = opts;
+    const d = opts.defaultProject?.trim();
+    // An unset setting can arrive empty or as the unreplaced placeholder.
+    if (d && !d.includes('${')) this.current = resolve(d);
+  }
+
+  /** The project a tool call is about. Throws a sentence the agent can pass on. */
+  private project(arg: unknown): string {
+    const root = typeof arg === 'string' && arg.trim() ? resolve(arg.trim()) : this.current;
+    if (!root) {
+      throw new Error('No project folder yet. Ask the user which folder their project is in, then call tandem_open with "project" set to its absolute path.');
+    }
+    if (!existsSync(root) || !statSync(root).isDirectory()) throw new Error(`${root} is not a folder on this computer.`);
+    this.current = root;
+    return root;
+  }
+
+  private async open(root: string, show: string): Promise<string> {
+    const lines: string[] = [];
+    if (!readConfig(root)) {
+      // The agent connection is this extension itself, so nothing is registered in app settings.
+      const result = await init({ root, cliPath: realpathSync(fileURLToPath(import.meta.url)), register: false });
+      lines.push('This project was not set up for Tandem yet, so it was set up now.');
+      lines.push(...result.findings.map((f) => `  ${f}`));
+      lines.push(`  Files written in the project: ${result.written.join(', ')}`);
+    }
+
+    let editorUrl: string;
+    const mine = this.running.get(root);
+    const info = new ProjectState(root).readDaemonInfo();
+    if (mine) {
+      editorUrl = mine.editorUrl;
+      lines.push('Tandem was already running for this project.');
+    } else if (info?.editorUrl && info.pid !== process.pid && alive(info.pid)) {
+      editorUrl = info.editorUrl;
+      lines.push('Tandem was already running for this project (started with `tandem dev`).');
+    } else {
+      if (!this.pathFixed) {
+        this.pathFixed = true;
+        const path = loginShellPath();
+        if (path) process.env.PATH = path;
+      }
+      let pending = this.starting.get(root);
+      if (!pending) {
+        pending = runDaemon({ root, xerj: this.opts.xerj, proxyPort: this.opts.proxyPort, log: this.opts.log });
+        this.starting.set(root, pending);
+        pending.then(
+          (r) => {
+            this.running.set(root, r);
+            this.starting.delete(root);
+          },
+          () => this.starting.delete(root),
+        );
+      }
+      // Tool calls have a time limit, and a first run downloads xerj. Answer before the limit and let the start go on.
+      const slow = new Promise<null>((done) => setTimeout(() => done(null), 40000).unref());
+      const started = await Promise.race([pending, slow]);
+      if (!started) {
+        return 'Tandem is still starting (a first run downloads its memory engine and starts the dev server, which can take a minute or two). Call tandem_open again in about 30 seconds.';
+      }
+      editorUrl = started.editorUrl;
+      lines.push(`Tandem is running. Adapter: ${started.adapter ?? 'none, edits go to you as change requests'}.`);
+      lines.push(...started.notices.map((n) => `  Note: ${n}`));
+    }
+
+    lines.push('', `Editor address: ${editorUrl}`);
+    if (show === 'browser') {
+      (this.opts.openBrowser ?? openInBrowser)(editorUrl);
+      lines.push("It was opened in the user's default browser.");
+    } else {
+      lines.push(
+        'Show it to the user now: open this address in the built-in browser if you have browser tools (preview_start or navigate). ' +
+          'If you have none, call tandem_open again with "show": "browser". Either way, give the user the address as a link.',
+      );
+    }
+    lines.push('The user edits there. Changes Tandem cannot write itself reach you through tandem_list_requests.');
+    return lines.join('\n');
+  }
+
+  async call(name: string, args: Record<string, any>): Promise<{ text: string; isError?: boolean }> {
+    try {
+      const root = this.project(args.project);
+      if (name === 'tandem_open') return { text: await this.open(root, args.show === 'browser' ? 'browser' : 'claude') };
+      if (name === 'tandem_stop') {
+        const r = this.running.get(root);
+        if (!r) return { text: 'This extension is not running Tandem for that project.' };
+        this.running.delete(root);
+        await r.stop();
+        return { text: 'Stopped Tandem and the dev server for this project.' };
+      }
+      if (!readConfig(root)) return { text: `${root} is not set up for Tandem yet. Call tandem_open first.`, isError: true };
+      const { project: _project, ...rest } = args;
+      return callTool(new ProjectState(root), name, rest);
+    } catch (err) {
+      return { text: (err as Error).message, isError: true };
+    }
+  }
+
+  async handle(msg: any): Promise<any | null> {
+    const reply = (result: unknown) => ({ jsonrpc: '2.0', id: msg.id, result });
+    const fail = (code: number, message: string) => ({ jsonrpc: '2.0', id: msg?.id ?? null, error: { code, message } });
+    if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return fail(-32600, 'Invalid request');
+    if (msg.id === undefined) return null;
+    switch (msg.method) {
+      case 'initialize':
+        return reply({
+          protocolVersion: typeof msg.params?.protocolVersion === 'string' ? msg.params.protocolVersion : PROTOCOL_VERSION,
+          capabilities: { tools: {} },
+          serverInfo: { name: 'tandem', version: '0.1.0' },
+          instructions:
+            'Tandem is a visual editor for the user\'s project. When the user asks to open something in Tandem, call tandem_open and show the editor address inside Claude. ' +
+            'Before changing a file, call tandem_list_edits to see what the user edited by hand. Call tandem_list_requests to find changes the user made in the editor that are waiting for you to apply.',
+        });
+      case 'ping':
+        return reply({});
+      case 'tools/list':
+        return reply({ tools: EXTENSION_TOOLS });
+      case 'tools/call': {
+        const out = await this.call(String(msg.params?.name), msg.params?.arguments ?? {});
+        return reply({ content: [{ type: 'text', text: out.text }], isError: !!out.isError });
+      }
+      case 'resources/list':
+        return reply({ resources: [] });
+      case 'prompts/list':
+        return reply({ prompts: [] });
+    }
+    return fail(-32601, `Method not found: ${msg.method}`);
+  }
+
+  async stopAll(): Promise<void> {
+    const all = [...this.running.values()];
+    this.running.clear();
+    await Promise.allSettled(all.map((r) => r.stop()));
+  }
+
+  serve(input: Readable = process.stdin, output: Writable = process.stdout): Promise<void> {
+    const rl = createInterface({ input });
+    rl.on('line', (line) => {
+      if (!line.trim()) return;
+      let msg: any;
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        output.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }) + '\n');
+        return;
+      }
+      this.handle(msg).then((out) => {
+        if (out) output.write(JSON.stringify(out) + '\n');
+      });
+    });
+    return new Promise((done) => rl.on('close', done));
+  }
+}
+
+const isMain = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+if (isMain) {
+  // stdout carries the protocol, so everything else goes to stderr (Claude Desktop keeps it in the extension's log).
+  const extension = new Extension({ defaultProject: process.env.TANDEM_PROJECT, log: (line) => process.stderr.write(line + '\n') });
+  const stop = () => extension.stopAll().finally(() => process.exit(0));
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  extension.serve().then(stop);
+}

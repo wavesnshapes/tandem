@@ -28,6 +28,8 @@ tandem open     # opens the editor window
 
 Tandem uses [xerj](https://github.com/xerj-org/xerj) as its local index and shared memory. You install one thing: on the first run Tandem downloads xerj's official release from the xerj project and checks it against a pinned checksum.
 
+In Claude Desktop, Tandem installs as an extension instead, with no terminal: see "Claude Desktop extension" in `docs/SETUP.md`.
+
 ## Credits
 
 Shared memory and search are powered by [xerj](https://github.com/xerj-org/xerj), by the XERJ Authors. The xerj engine source is Apache-2.0. Its release binaries also contain proprietary model code from the xerj project, which stays off unless you turn it on. Run `tandem notice` for the details.
