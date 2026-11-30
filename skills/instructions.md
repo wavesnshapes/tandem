@@ -20,7 +20,8 @@ If the MCP tools are not available, read the files directly.
 4. **Build requests.** A request of type `build-editor` or `build-adapter` is handled with
    the skill of the same name under `.tandem/skills/`.
 5. **Show the editor inside your app.** When the user asks to open Tandem, show the editor
-   address in your app's own browser or preview pane if it has one (in Claude Desktop, the
-   built-in browser). Open the user's default browser only when there is none.
+   address in your app's own browser or preview pane (in the Claude desktop app, the
+   built-in Browser pane, whose tools may need to be loaded by search first). Open the
+   user's own browser only when they ask for it. When there is no pane, give the link.
 6. **Tandem never commits.** Its undo history is its own edit log, not git. Do not create
    commits, stashes or branches on Tandem's behalf.

@@ -42,8 +42,11 @@ test('tandem_open sets up a new project, starts Tandem and returns an editor add
   assert.ok(!existsSync(join(root, '.mcp.json')), 'no agent settings are written, the extension is the connection');
   const url = addressIn(out.text)!;
   assert.match(url, /^http:\/\/localhost:\d+\/__tandem\/$/);
-  assert.match(out.text, /built-in browser/);
+  assert.match(out.text, /built-in Browser pane/);
+  assert.match(out.text, /Claude_Browser__preview_start/);
+  assert.match(out.text, /Do not open the user's own browser/);
   assert.deepEqual(opened, [], 'the default browser is not opened unless asked');
+  assert.equal(new ProjectState(root).agentConnected(), true, 'the editor shows the agent as connected as soon as it is open');
 
   const page = await fetch(url);
   assert.equal(page.status, 200);

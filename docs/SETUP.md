@@ -15,8 +15,8 @@ Use the command line (sections 1 to 3) for Claude Code, Cursor, Codex or anythin
 
 The first time, Tandem sets the project up (the same files `tandem init` writes into the
 project, and nothing in your app settings), starts your dev server and gives Claude the
-editor address. Claude shows it in its built-in browser when it can, and otherwise opens
-your default browser. Everything stops when you quit Claude Desktop, or when you say
+editor address. Claude opens it in the built-in Browser pane of the Claude app (in the
+Cowork and Code tabs). It opens your own browser only when you ask for that. Everything stops when you quit Claude Desktop, or when you say
 "stop Tandem". Then continue at section 4.
 
 If your project was set up earlier with `tandem init`, remove the `tandem-...` entry it

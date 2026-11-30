@@ -30,8 +30,9 @@ export const EXTENSION_TOOLS = [
     description:
       'Open a project in the Tandem visual editor. Use it when the user says "open this in Tandem", "let me edit this visually" or similar. ' +
       'It sets the project up on first use, starts the project\'s dev server behind Tandem, and returns the editor address. ' +
-      'Then show that address to the user inside Claude: if you have built-in browser tools (preview_start or navigate), open the address there. ' +
-      'If you have no such tools, call this again with "show": "browser" to open the user\'s default browser.',
+      'The editor belongs INSIDE the Claude app, in the built-in Browser pane, not in the user\'s own browser. After this call, open the returned address with the built-in browser tool ' +
+      '(its name ends in Claude_Browser__preview_start, or Claude_Browser__navigate). Those tools are often not loaded yet: search your tools for "Claude_Browser" or "preview_start" and load them before deciding you have none. ' +
+      'Do not pass "show": "browser" unless the user asked for their own browser in words.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -39,7 +40,7 @@ export const EXTENSION_TOOLS = [
         show: {
           type: 'string',
           enum: ['claude', 'browser'],
-          description: '"claude" (default) returns the address for you to open in Claude\'s built-in browser. "browser" opens the user\'s default browser.',
+          description: '"claude" (default) returns the address for you to open in the built-in Browser pane. "browser" opens the user\'s own default browser: only when the user asked for that in words.',
         },
       },
     },
@@ -105,9 +106,24 @@ export class Extension {
   private current: string | null = null;
   private opts: ExtensionOptions;
   private pathFixed = false;
+  private heartbeat: NodeJS.Timeout;
+
+  private beat(): void {
+    for (const root of this.running.keys()) {
+      try {
+        new ProjectState(root).touchAgent();
+      } catch {
+        // The project folder went away.
+      }
+    }
+  }
 
   constructor(opts: ExtensionOptions = {}) {
     this.opts = opts;
+    // This server lives inside the agent's app. While it runs, the agent is connected to
+    // every project it has open, so the editor should say so even between tool calls.
+    this.heartbeat = setInterval(() => this.beat(), 60_000);
+    this.heartbeat.unref();
     const d = opts.defaultProject?.trim();
     // An unset setting can arrive empty or as the unreplaced placeholder.
     if (d && !d.includes('${')) this.current = resolve(d);
@@ -157,6 +173,7 @@ export class Extension {
           (r) => {
             this.running.set(root, r);
             this.starting.delete(root);
+            this.beat();
           },
           () => this.starting.delete(root),
         );
@@ -178,8 +195,10 @@ export class Extension {
       lines.push("It was opened in the user's default browser.");
     } else {
       lines.push(
-        'Show it to the user now: open this address in the built-in browser if you have browser tools (preview_start or navigate). ' +
-          'If you have none, call tandem_open again with "show": "browser". Either way, give the user the address as a link.',
+        'NEXT STEP, do it now: open this address in the built-in Browser pane of the Claude app with the tool whose name ends in Claude_Browser__preview_start (pass it as "url"). ' +
+          'If that tool is not in your list, search your tools for "Claude_Browser" or "preview_start" first, since browser tools are usually loaded on demand. ' +
+          'Do not open the user\'s own browser. If the built-in browser really is not available in this conversation, give the user the address as a link and tell them: ' +
+          'the built-in browser is available in the Cowork and Code tabs of the Claude desktop app, and the globe icon in the side panel opens it.',
       );
     }
     lines.push('The user edits there. Changes Tandem cannot write itself reach you through tandem_list_requests.');
@@ -217,7 +236,7 @@ export class Extension {
           capabilities: { tools: {} },
           serverInfo: { name: 'tandem', version: '0.1.0' },
           instructions:
-            'Tandem is a visual editor for the user\'s project. When the user asks to open something in Tandem, call tandem_open and show the editor address inside Claude. ' +
+            'Tandem is a visual editor for the user\'s project. When the user asks to open something in Tandem, call tandem_open, then open the editor address in the built-in Browser pane (Claude_Browser tools, load them by search if needed). Never open the user\'s own browser unless they ask for it. ' +
             'Before changing a file, call tandem_list_edits to see what the user edited by hand. Call tandem_list_requests to find changes the user made in the editor that are waiting for you to apply.',
         });
       case 'ping':
@@ -237,6 +256,7 @@ export class Extension {
   }
 
   async stopAll(): Promise<void> {
+    clearInterval(this.heartbeat);
     const all = [...this.running.values()];
     this.running.clear();
     await Promise.allSettled(all.map((r) => r.stop()));
