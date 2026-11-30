@@ -129,3 +129,11 @@ input:disabled, select:disabled { opacity: 0.5; cursor: not-allowed; }
 .review-actions { display: flex; gap: 8px; }
 .review-actions button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
 .review-actions button.primary { background: var(--accent, #2563eb); border-color: var(--accent, #2563eb); color: #fff; font-weight: 600; }
+
+.welcome { margin: 10px 12px 0; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); font-size: 13px; }
+.welcome h2 { margin: 0 0 6px; font-size: 14px; }
+.welcome p { margin: 0 0 8px; }
+.welcome ol { margin: 0 0 8px; padding-left: 18px; }
+.welcome li { margin-bottom: 4px; }
+.welcome-path { font-weight: 600; }
+.welcome button { font: inherit; font-weight: 600; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }

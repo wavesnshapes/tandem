@@ -81,6 +81,7 @@ Done when:
 - [x] Tandem packs into a Claude Desktop extension that sets up a project, starts Tandem and returns a working editor address from one tool call, with no terminal. (`npm test`, and a run of the packed file on Node 22 and 24. Added on the owner's request, D16)
 - [x] The extension installs in Claude Desktop, and the editor shows inside Claude's built-in browser pane. (Recorded manual run, 2026-11-30, the owner's Mac and an Astro project. See U10 in `DECISIONS.md`. The manifest was not run through the official validator.)
 - [x] The build-adapter skill ships a reference adapter with cases that passes `tandem check`, and states the rules, the case format and notes per stack. (`npm test`)
+- [x] The extension has a guided first run: a setup check that writes nothing, a starter prompt, a tour on the first open and a welcome card in the editor. (`npm test` and the browser run. Not yet seen in a real Claude Desktop)
 
 ## Phase 6: Conventions
 

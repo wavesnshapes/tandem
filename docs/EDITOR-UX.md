@@ -87,6 +87,10 @@ The panel shows which path an edit took:
 - **Sent to agent**: a change request is waiting for the connected agent.
 - **No agent connected**: the change stays as a live preview and a pending request until an agent picks it up.
 
+## First run
+
+The first time the editor opens in a browser, a "Welcome to Tandem" card sits at the top of the panel: four numbered steps (select, change, read the badge, choose how far a change reaches), one line that says where edits go on this project, and a "Got it" button. Closing it is remembered.
+
 ## Adapters built by the agent
 
 An adapter writes to the user's source, so the panel never lets one act unseen.

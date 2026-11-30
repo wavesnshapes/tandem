@@ -1056,7 +1056,48 @@ function setScope(scope) {
   renderSettings();
 }
 
+/** A first-run card. It shows until the user closes it, once per browser. */
+function renderWelcome() {
+  const box = $('welcome');
+  if (store.get('welcomed', false)) {
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  const s = ui.server;
+  const path = !s
+    ? ''
+    : s.adapter
+      ? `Tandem can write most edits on this project straight to your source files (adapter: ${s.adapter}).`
+      : 'On this project your edits go to your agent as exact change requests. Tell it "apply my Tandem edits" when you are ready.';
+  box.hidden = false;
+  box.replaceChildren(
+    h('h2', { text: 'Welcome to Tandem' }),
+    h('p', { text: 'Your site is on the left, live. This panel edits it.' }),
+    h(
+      'ol',
+      {},
+      h('li', { text: 'Click any element in the preview to select it.' }),
+      h('li', { text: 'Change a setting here. The preview updates at once.' }),
+      h('li', { text: 'Look at the badge beside the setting: "Applied" is written to your code, "Sent to agent" is waiting for your agent.' }),
+      h('li', { text: 'Use "This element" or "Whole site" to choose how far a change reaches. Undo is always Cmd+Z or Ctrl+Z.' }),
+    ),
+    path ? h('p', { class: 'welcome-path', text: path }) : null,
+    h('p', { text: 'Every setting has an i button that explains it and links to the official docs.' }),
+    h('button', {
+      type: 'button',
+      id: 'welcome-close',
+      text: 'Got it',
+      onclick: () => {
+        store.set('welcomed', true);
+        renderWelcome();
+      },
+    }),
+  );
+}
+
 function renderAll() {
+  renderWelcome();
   renderScope();
   renderChrome();
   renderSelection();

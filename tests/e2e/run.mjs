@@ -94,6 +94,16 @@ async function staticRun(browser) {
   const frame = page.frameLocator('#preview');
   try {
     assert.match(await page.locator('#level').textContent(), /Level 1: select and inspect/);
+    // First run: a welcome card explains the basics until it is closed, and stays closed.
+    assert.match(await page.locator('#welcome').textContent(), /Welcome to Tandem/);
+    assert.match(await page.locator('#welcome').textContent(), /your edits go to your agent as exact change requests/);
+    await page.screenshot({ path: join(out, '0-welcome.png') });
+    await page.locator('#welcome-close').click();
+    assert.ok(await page.locator('#welcome').isHidden());
+    await page.reload();
+    await page.waitForFunction(() => window.__tandem?.ui.entries.length > 0);
+    assert.ok(await page.locator('#welcome').isHidden());
+    step('a welcome card explains the basics on first open and stays closed once dismissed');
     await frame.locator('a.button').click();
     assert.equal(new URL(page.url()).pathname, '/__tandem/', 'a click in select mode does not follow the link');
     await frame.locator('h1').click();

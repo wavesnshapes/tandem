@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, test } from 'node:test';
-import { Extension, EXTENSION_TOOLS, loginShellPath } from '../packages/extension/src/server.ts';
+import { Extension, EXTENSION_TOOLS, loginShellPath, setupPromptText } from '../packages/extension/src/server.ts';
 import { ProjectState } from '../packages/daemon/src/state.ts';
 import { cleanup, copyExample, repoRoot, tempDir } from './helpers.ts';
 
@@ -124,7 +124,7 @@ test('the server speaks MCP over stdio and finishes answers before it ends', asy
   assert.deepEqual(replies.map((r) => r.id).sort(), [1, 2, 3]);
   const byId = (id: number) => replies.find((r) => r.id === id).result;
   assert.equal(byId(1).serverInfo.name, 'tandem');
-  assert.equal(byId(2).tools.length, 8);
+  assert.equal(byId(2).tools.length, 9);
   assert.match(byId(3).content[0].text, /Editor address: http/);
 });
 
@@ -133,4 +133,47 @@ test('the PATH of the user\'s shell is read, so a dev command finds npm when the
   assert.equal(loginShellPath({ SHELL: '/no/such/shell' }, 'linux'), null);
   const path = loginShellPath({ ...process.env, SHELL: '/bin/sh' }, 'linux');
   assert.ok(path === null || path.includes('/'), String(path));
+});
+
+test('tandem_setup says what will happen and writes nothing, and the first open comes with the tour', async () => {
+  const root = copyExample('react-tailwind');
+  const { e } = extension();
+  const report = await e.call('tandem_setup', { project: root });
+  assert.ok(!report.isError, report.text);
+  assert.match(report.text, /Framework: react\. Styling: tailwind/);
+  assert.match(report.text, /Adapter: react-tailwind/);
+  assert.match(report.text, /will run "npm run dev"/);
+  assert.match(report.text, /\.tandem\/ +Tandem's settings/);
+  assert.match(report.text, /No source file is changed by setup/);
+  assert.match(report.text, /NEXT STEP: .* call tandem_open/);
+  assert.ok(!existsSync(join(root, '.tandem')), 'setup only looks');
+  assert.ok(!existsSync(join(root, 'AGENTS.md')));
+
+  const plain = copyExample('static-html');
+  const first = await e.call('tandem_open', { project: plain });
+  assert.match(first.text, /first time this project is open in Tandem/);
+  assert.match(first.text, /"This element" .* "Whole site"/);
+  const second = await e.call('tandem_open', { project: plain });
+  assert.doesNotMatch(second.text, /first time/);
+  assert.match((await e.call('tandem_setup', { project: plain })).text, /already set up for Tandem[\s\S]*running for this project already/);
+
+  const foreign = tempDir();
+  mkdirSync(join(foreign, '.tandem'));
+  writeFileSync(join(foreign, '.tandem/other.txt'), 'x');
+  assert.match((await e.call('tandem_setup', { project: foreign })).text, /Tandem did not create/);
+});
+
+test('the extension offers a "set up Tandem" prompt that matches its manifest', async () => {
+  const { e } = extension();
+  const list = await e.handle({ jsonrpc: '2.0', id: 1, method: 'prompts/list' });
+  assert.deepEqual(list.result.prompts.map((p: { name: string }) => p.name), ['set_up_tandem']);
+  const got = await e.handle({ jsonrpc: '2.0', id: 2, method: 'prompts/get', params: { name: 'set_up_tandem', arguments: { folder: '/tmp/site' } } });
+  const text = got.result.messages[0].content.text;
+  assert.match(text, /My project is in this folder: \/tmp\/site/);
+  assert.match(text, /tandem_setup[\s\S]*tandem_open[\s\S]*Browser pane[\s\S]*tour/);
+  assert.match(setupPromptText(), /Ask me which folder/);
+  assert.ok((await e.handle({ jsonrpc: '2.0', id: 3, method: 'prompts/get', params: { name: 'nope' } })).error);
+  const manifest = JSON.parse(readFileSync(join(repoRoot, 'packages/extension/manifest.json'), 'utf8'));
+  assert.deepEqual(manifest.prompts.map((p: { name: string }) => p.name), ['set_up_tandem']);
+  assert.match(manifest.prompts[0].text, /\$\{arguments\.folder\}/);
 });

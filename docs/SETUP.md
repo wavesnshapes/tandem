@@ -11,7 +11,7 @@ Use the command line (sections 1 to 3) for Claude Code, Cursor, Codex or anythin
 1. Get `tandem.mcpb`. Until there is a download page, build it once: clone the repository, then run `npm install` and `npm run pack:extension`. The file is `build/tandem.mcpb`.
 2. In Claude Desktop, open Settings, then Extensions, and drag the file in (or double-click the file). Choose Install.
 3. Optional: pick a default project folder in the extension's settings.
-4. In a chat, say: "Open /path/to/my/project in Tandem".
+4. In a chat, say: "Set up Tandem for my project" (or pick the "set_up_tandem" prompt from the + menu). Claude asks for the folder, tells you what it found and what Tandem will add, opens the editor and gives you a short tour. Later, "open my project in Tandem" is enough.
 
 The first time, Tandem sets the project up (the same files `tandem init` writes into the
 project, and nothing in your app settings), starts your dev server and gives Claude the

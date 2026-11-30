@@ -8,11 +8,12 @@
  * When Claude Desktop quits, the daemon and the dev server stop with it.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { detectStack } from '../../cli/src/detect.ts';
 import { init } from '../../cli/src/init.ts';
 import { callTool, PROTOCOL_VERSION, TOOLS } from '../../daemon/src/mcp.ts';
 import { runDaemon } from '../../daemon/src/run.ts';
@@ -24,7 +25,42 @@ const PROJECT_ARG = {
   description: 'Absolute path of the project folder. Leave it out to use the project opened last (or the default folder from the extension settings).',
 };
 
+/** What Claude tells the user once the editor is open for the first time. */
+export const TOUR = [
+  'Give the user this short tour, in your own words, as numbered steps:',
+  '1. Click any element in the preview to select it. The panel on the right shows its settings.',
+  '2. Change a setting. The preview updates at once. The badge beside the setting says what happened: "Applied" means Tandem wrote it to the source file, "Sent to agent" means it is waiting for you (Claude).',
+  '3. The switch above the settings chooses between "This element" (only what is selected) and "Whole site" (the shared style or theme value, everywhere it is used).',
+  '4. Undo is the Undo button or Cmd+Z (Ctrl+Z on Windows). It is Tandem\'s own history and never touches git.',
+  '5. When edits are waiting, the user says "apply my Tandem edits" and you apply them with tandem_list_requests.',
+  'Then offer one next step: if there is no adapter for this stack, explain that pressing "Build an adapter for this stack" lets you make common edits instant, and that it stays off until they turn it on.',
+].join('\n');
+
+export const SETUP_PROMPT = {
+  name: 'set_up_tandem',
+  description: 'Set up Tandem for a project and open the visual editor, step by step.',
+  arguments: [{ name: 'folder', description: 'The project folder. Leave empty to be asked.', required: false }],
+};
+
+export function setupPromptText(folder?: string): string {
+  const where = folder?.trim() ? `My project is in this folder: ${folder.trim()}` : 'Ask me which folder my project is in (I can also drag the folder into this chat).';
+  return [
+    'Set up Tandem, the visual editor, for my project and walk me through it.',
+    where,
+    'Steps: 1) Call tandem_setup for that folder and tell me in plain words what you found and what Tandem will add to the project. ' +
+      '2) Call tandem_open. 3) Open the editor inside the Claude app, in the built-in Browser pane. 4) Give me the short tour. Keep each step to a sentence or two.',
+  ].join('\n');
+}
+
 export const EXTENSION_TOOLS = [
+  {
+    name: 'tandem_setup',
+    description:
+      'First step for a project that has not used Tandem yet, or when the user asks to set up, start or check Tandem. It changes nothing. ' +
+      'It looks at the project folder and reports the stack, how the dev server will be started, whether edits can be written directly, and exactly which files Tandem will add. ' +
+      'Tell the user what it found, then call tandem_open.',
+    inputSchema: { type: 'object', properties: { project: PROJECT_ARG } },
+  },
   {
     name: 'tandem_open',
     description:
@@ -140,9 +176,51 @@ export class Extension {
     return root;
   }
 
+  /** Look at a project and say what opening it in Tandem will do. Nothing is written. */
+  private async setup(root: string): Promise<string> {
+    const lines: string[] = [`Project folder: ${root}`];
+    const config = readConfig(root);
+    const foreign = !config && existsSync(resolve(root, '.tandem')) && readdirSync(resolve(root, '.tandem')).length > 0;
+    if (foreign) {
+      lines.push('', 'Problem: this folder already has a .tandem/ folder that Tandem did not create (another tool uses the same name). Tandem will not write into it. The user has to move or rename that folder first.');
+      return lines.join('\n');
+    }
+    const found = await detectStack(root);
+    lines.push('', 'What Tandem found:', ...found.findings.map((f) => `  ${f}`));
+    if (!existsSync(resolve(root, 'package.json')) && !found.dev.command) {
+      lines.push('  There is no package.json here. If this is not the folder with the site or app in it, ask the user for the right one (in a monorepo it is the app folder, for example apps/web).');
+    }
+    lines.push('');
+    if (config) {
+      lines.push('This project is already set up for Tandem. Nothing more will be added.');
+    } else {
+      lines.push(
+        'Opening it will add these to the project (nothing is committed, the user decides that):',
+        '  .tandem/           Tandem\'s settings, skills and edit history for this project',
+        '  .claude/skills/    three tandem-* skills, so you know how to apply edits and build adapters',
+        '  AGENTS.md          a short Tandem section between tandem:start and tandem:end markers (and CLAUDE.md pointing at it)',
+        'No source file is changed by setup. Source files change only when the user makes an edit in the editor.',
+      );
+    }
+    const running = this.running.has(root);
+    lines.push(
+      '',
+      running
+        ? 'Tandem is running for this project already.'
+        : found.dev.command
+          ? `Opening it will run "${found.dev.command}" in the project folder and put Tandem in front of it. The first start also downloads Tandem's memory engine (xerj), about a minute.`
+          : "Opening it will serve the folder's files directly. The first start also downloads Tandem's memory engine (xerj), about a minute.",
+      'Everything stops when the Claude app quits, or when the user says "stop Tandem".',
+      '',
+      'NEXT STEP: tell the user the above in two or three plain sentences, then call tandem_open for this project.',
+    );
+    return lines.join('\n');
+  }
+
   private async open(root: string, show: string): Promise<string> {
     const lines: string[] = [];
-    if (!readConfig(root)) {
+    const firstRun = !readConfig(root);
+    if (firstRun) {
       // The agent connection is this extension itself, so nothing is registered in app settings.
       const result = await init({ root, cliPath: realpathSync(fileURLToPath(import.meta.url)), register: false });
       lines.push('This project was not set up for Tandem yet, so it was set up now.');
@@ -202,12 +280,14 @@ export class Extension {
       );
     }
     lines.push('The user edits there. Changes Tandem cannot write itself reach you through tandem_list_requests.');
+    if (firstRun) lines.push('', 'This is the first time this project is open in Tandem.', TOUR);
     return lines.join('\n');
   }
 
   async call(name: string, args: Record<string, any>): Promise<{ text: string; isError?: boolean }> {
     try {
       const root = this.project(args.project);
+      if (name === 'tandem_setup') return { text: await this.setup(root) };
       if (name === 'tandem_open') return { text: await this.open(root, args.show === 'browser' ? 'browser' : 'claude') };
       if (name === 'tandem_stop') {
         const r = this.running.get(root);
@@ -233,10 +313,10 @@ export class Extension {
       case 'initialize':
         return reply({
           protocolVersion: typeof msg.params?.protocolVersion === 'string' ? msg.params.protocolVersion : PROTOCOL_VERSION,
-          capabilities: { tools: {} },
+          capabilities: { tools: {}, prompts: {} },
           serverInfo: { name: 'tandem', version: '0.1.0' },
           instructions:
-            'Tandem is a visual editor for the user\'s project. When the user asks to open something in Tandem, call tandem_open, then open the editor address in the built-in Browser pane (Claude_Browser tools, load them by search if needed). Never open the user\'s own browser unless they ask for it. ' +
+            'Tandem is a visual editor for the user\'s project. For a project that is new to Tandem, or when the user asks to set up or start Tandem, call tandem_setup first and say what it found. When the user asks to open something in Tandem, call tandem_open, then open the editor address in the built-in Browser pane (Claude_Browser tools, load them by search if needed). Never open the user\'s own browser unless they ask for it. ' +
             'Before changing a file, call tandem_list_edits to see what the user edited by hand. Call tandem_list_requests to find changes the user made in the editor that are waiting for you to apply.',
         });
       case 'ping':
@@ -250,7 +330,14 @@ export class Extension {
       case 'resources/list':
         return reply({ resources: [] });
       case 'prompts/list':
-        return reply({ prompts: [] });
+        return reply({ prompts: [SETUP_PROMPT] });
+      case 'prompts/get': {
+        if (msg.params?.name !== SETUP_PROMPT.name) return fail(-32602, `Unknown prompt: ${msg.params?.name}`);
+        return reply({
+          description: SETUP_PROMPT.description,
+          messages: [{ role: 'user', content: { type: 'text', text: setupPromptText(msg.params?.arguments?.folder) } }],
+        });
+      }
     }
     return fail(-32601, `Method not found: ${msg.method}`);
   }

@@ -4,7 +4,7 @@
   "display_name": "Tandem",
   "version": "0.1.0",
   "description": "A visual editor for the project you are building with Claude. Say \"open this in Tandem\", then edit spacing, text and colors by hand in a live preview.",
-  "long_description": "Tandem gives any web project a live preview with an inspector. You change details directly, and Claude handles the logic. Edits Tandem is sure about are written straight to your source files. Everything else reaches Claude as an exact change request.\n\nThis extension needs no terminal. Ask Claude to open a project folder in Tandem. The first time, Tandem sets the project up (a `.tandem/` folder, a section in `AGENTS.md` and its skills), starts your dev server and returns the editor address.\n\nShared memory is powered by xerj (https://github.com/xerj-org/xerj), which Tandem downloads from xerj's own release page on first use.",
+  "long_description": "Tandem gives any web project a live preview with an inspector. You change details directly, and Claude handles the logic. Edits Tandem is sure about are written straight to your source files. Everything else reaches Claude as an exact change request.\n\nThis extension needs no terminal. To start, say \"set up Tandem for my project\" (or pick the \"set_up_tandem\" prompt) and Claude walks you through it. The first time, Tandem sets the project up (a `.tandem/` folder, a section in `AGENTS.md` and its skills), starts your dev server and returns the editor address.\n\nShared memory is powered by xerj (https://github.com/xerj-org/xerj), which Tandem downloads from xerj's own release page on first use.",
   "author": {
     "name": "wavesnshapes",
     "url": "https://github.com/wavesnshapes"
@@ -21,25 +21,75 @@
     "entry_point": "dist/packages/extension/src/server.js",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/dist/packages/extension/src/server.js"],
+      "args": [
+        "${__dirname}/dist/packages/extension/src/server.js"
+      ],
       "env": {
         "TANDEM_PROJECT": "${user_config.project}"
       }
     }
   },
   "tools": [
-    { "name": "tandem_open", "description": "Open a project in the Tandem visual editor" },
-    { "name": "tandem_stop", "description": "Stop the editor and the dev server for a project" },
-    { "name": "tandem_get_selection", "description": "The element selected in the editor right now" },
-    { "name": "tandem_list_edits", "description": "Recent edits made by hand in the editor" },
-    { "name": "tandem_list_requests", "description": "Changes from the editor waiting for Claude to apply" },
-    { "name": "tandem_claim_request", "description": "Mark a request as being worked on" },
-    { "name": "tandem_complete_request", "description": "Report a request as done or failed" },
-    { "name": "tandem_status", "description": "The detected stack, the adapter and waiting requests" }
+    {
+      "name": "tandem_setup",
+      "description": "Check a project and say what opening it in Tandem will do"
+    },
+    {
+      "name": "tandem_open",
+      "description": "Open a project in the Tandem visual editor"
+    },
+    {
+      "name": "tandem_stop",
+      "description": "Stop the editor and the dev server for a project"
+    },
+    {
+      "name": "tandem_get_selection",
+      "description": "The element selected in the editor right now"
+    },
+    {
+      "name": "tandem_list_edits",
+      "description": "Recent edits made by hand in the editor"
+    },
+    {
+      "name": "tandem_list_requests",
+      "description": "Changes from the editor waiting for Claude to apply"
+    },
+    {
+      "name": "tandem_claim_request",
+      "description": "Mark a request as being worked on"
+    },
+    {
+      "name": "tandem_complete_request",
+      "description": "Report a request as done or failed"
+    },
+    {
+      "name": "tandem_status",
+      "description": "The detected stack, the adapter and waiting requests"
+    }
   ],
-  "keywords": ["visual editor", "design", "css", "preview", "inspector"],
+  "prompts": [
+    {
+      "name": "set_up_tandem",
+      "description": "Set up Tandem for a project and open the visual editor, step by step.",
+      "arguments": [
+        "folder"
+      ],
+      "text": "Set up Tandem, the visual editor, for my project and walk me through it.\nMy project is in this folder: ${arguments.folder}\nIf no folder is given above, ask me which folder my project is in.\nSteps: 1) Call tandem_setup for that folder and tell me in plain words what you found and what Tandem will add to the project. 2) Call tandem_open. 3) Open the editor inside the Claude app, in the built-in Browser pane. 4) Give me the short tour. Keep each step to a sentence or two."
+    }
+  ],
+  "keywords": [
+    "visual editor",
+    "design",
+    "css",
+    "preview",
+    "inspector"
+  ],
   "compatibility": {
-    "platforms": ["darwin", "win32", "linux"],
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
     "runtimes": {
       "node": ">=20.0.0"
     }
