@@ -1,0 +1,143 @@
+[
+  {
+    "name": "text of a unique heading in an HTML file changes, and nothing else does",
+    "files": {
+      "index.html": "<main>\n  <section class=\"hero\">\n    <h1 class=\"hero-title\">Stay by the lake</h1>\n    <p>Three quiet rooms.</p>\n  </section>\n  <ul>\n    <li>Read more</li>\n    <li>Read more</li>\n  </ul>\n</main>\n"
+    },
+    "target": {
+      "selector": "h1",
+      "tag": "h1",
+      "classes": [
+        "hero-title"
+      ],
+      "text": "Stay by the lake",
+      "html": "<h1>Stay by the lake</h1>"
+    },
+    "change": {
+      "property": "text",
+      "from": "Stay by the lake",
+      "to": "Stay by the sea"
+    },
+    "expect": {
+      "file": "index.html",
+      "replace": [
+        "Stay by the lake",
+        "Stay by the sea"
+      ]
+    }
+  },
+  {
+    "name": "text on its own line in an Astro component keeps its indentation",
+    "files": {
+      "src/components/Rooms.astro": "---\nconst rooms = [\"Pier\", \"Loft\"];\n---\n<section>\n  <h2 class=\"title\">\n    Our rooms\n  </h2>\n  {rooms.map((r) => <p class=\"room\">{r}</p>)}\n  <a href=\"/book\" class=\"button\">Book a room</a>\n</section>\n"
+    },
+    "target": {
+      "selector": "h2",
+      "tag": "h2",
+      "classes": [
+        "title"
+      ],
+      "text": "Our rooms",
+      "html": "<h2>Our rooms</h2>"
+    },
+    "change": {
+      "property": "text",
+      "from": "Our rooms",
+      "to": "All rooms"
+    },
+    "expect": {
+      "file": "src/components/Rooms.astro",
+      "after": "---\nconst rooms = [\"Pier\", \"Loft\"];\n---\n<section>\n  <h2 class=\"title\">\n    All rooms\n  </h2>\n  {rooms.map((r) => <p class=\"room\">{r}</p>)}\n  <a href=\"/book\" class=\"button\">Book a room</a>\n</section>\n"
+    }
+  },
+  {
+    "name": "the same tag and text in two places is refused",
+    "files": {
+      "index.html": "<main>\n  <section class=\"hero\">\n    <h1 class=\"hero-title\">Stay by the lake</h1>\n    <p>Three quiet rooms.</p>\n  </section>\n  <ul>\n    <li>Read more</li>\n    <li>Read more</li>\n  </ul>\n</main>\n"
+    },
+    "target": {
+      "selector": "ul > li:nth-of-type(2)",
+      "tag": "li",
+      "classes": [],
+      "text": "Read more",
+      "html": "<li>Read more</li>"
+    },
+    "change": {
+      "property": "text",
+      "from": "Read more",
+      "to": "Details"
+    },
+    "expect": {
+      "refuse": true
+    }
+  },
+  {
+    "name": "text that comes from an expression is not in the source, so it is refused",
+    "files": {
+      "src/components/Rooms.astro": "---\nconst rooms = [\"Pier\", \"Loft\"];\n---\n<section>\n  <h2 class=\"title\">\n    Our rooms\n  </h2>\n  {rooms.map((r) => <p class=\"room\">{r}</p>)}\n  <a href=\"/book\" class=\"button\">Book a room</a>\n</section>\n"
+    },
+    "target": {
+      "selector": "p",
+      "tag": "p",
+      "classes": [
+        "room"
+      ],
+      "text": "Pier",
+      "html": "<p>Pier</p>"
+    },
+    "change": {
+      "property": "text",
+      "from": "Pier",
+      "to": "Pier room"
+    },
+    "expect": {
+      "refuse": true
+    }
+  },
+  {
+    "name": "a style change is refused, because this adapter writes text only",
+    "files": {
+      "index.html": "<main>\n  <section class=\"hero\">\n    <h1 class=\"hero-title\">Stay by the lake</h1>\n    <p>Three quiet rooms.</p>\n  </section>\n  <ul>\n    <li>Read more</li>\n    <li>Read more</li>\n  </ul>\n</main>\n"
+    },
+    "target": {
+      "selector": "h1",
+      "tag": "h1",
+      "classes": [
+        "hero-title"
+      ],
+      "text": "Stay by the lake",
+      "html": "<h1>Stay by the lake</h1>"
+    },
+    "change": {
+      "property": "padding-top",
+      "from": "16px",
+      "to": "24px"
+    },
+    "expect": {
+      "refuse": true
+    }
+  },
+  {
+    "name": "new text with markup in it is refused",
+    "files": {
+      "index.html": "<main>\n  <section class=\"hero\">\n    <h1 class=\"hero-title\">Stay by the lake</h1>\n    <p>Three quiet rooms.</p>\n  </section>\n  <ul>\n    <li>Read more</li>\n    <li>Read more</li>\n  </ul>\n</main>\n"
+    },
+    "target": {
+      "selector": "h1",
+      "tag": "h1",
+      "classes": [
+        "hero-title"
+      ],
+      "text": "Stay by the lake",
+      "html": "<h1>Stay by the lake</h1>"
+    },
+    "change": {
+      "property": "text",
+      "from": "Stay by the lake",
+      "to": "Stay <b>here</b>"
+    },
+    "expect": {
+      "refuse": true
+    }
+  }
+]

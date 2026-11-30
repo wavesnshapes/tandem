@@ -13,7 +13,10 @@ import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Adapter, Change, ElementSnapshot } from '../../adapter-kit/src/index.ts';
 import { GROUP_ORDER, loadDictionary } from '../../dictionary/src/index.ts';
+import { listProjectAdapters } from './adapters.ts';
+import type { Picked } from './adapters.ts';
 import { loadEditors } from './editors.ts';
+import { trustAdapter } from './trust.ts';
 import { Pipeline } from './pipeline.ts';
 import { ProjectState, readConfig } from './state.ts';
 import type { XerjMemory } from './xerj.ts';
@@ -57,6 +60,10 @@ export interface DaemonOptions {
   /** Where the project's dev server listens. */
   target: { host: string; port: number };
   adapter: Adapter | null;
+  /** The active adapter's place in the project, when it is a project adapter, plus the ones that are off. */
+  adapters?: Pick<Picked, 'local' | 'waiting' | 'problems'>;
+  /** Look at the project's adapters again (after the user turns one on, or the agent writes one). */
+  repick?: () => Promise<Picked>;
   xerj?: XerjMemory | null;
   /** Problems worth showing in the panel, such as xerj not starting. */
   notices?: string[];
@@ -101,7 +108,29 @@ function isSnapshot(x: any): x is ElementSnapshot {
 export function createDaemon(opts: DaemonOptions): Daemon {
   const state = new ProjectState(opts.root);
   state.ensure();
-  const pipeline = new Pipeline(state, opts.adapter);
+  const pipeline = new Pipeline(state, opts.adapter, opts.adapters?.local ?? null);
+  let waiting = opts.adapters?.waiting ?? [];
+  let adapterProblems = opts.adapters?.problems ?? [];
+  const adapterPrint = () => listProjectAdapters(opts.root).found.map((a) => a.id + a.hash).join(',');
+  let lastAdapters = adapterPrint();
+  let repicking: Promise<void> = Promise.resolve();
+  /** Pick the adapter again. The agent may have written or fixed one while Tandem was running. */
+  const repick = (): Promise<void> => {
+    if (!opts.repick) return Promise.resolve();
+    repicking = repicking.then(async () => {
+      try {
+        const picked = await opts.repick!();
+        pipeline.setAdapter(picked.adapter, picked.local);
+        waiting = picked.waiting;
+        adapterProblems = picked.problems;
+        lastAdapters = adapterPrint();
+      } catch {
+        // The adapters stay as they were.
+      }
+      push();
+    });
+    return repicking;
+  };
   const clients = new Set<ServerResponse>();
   const sockets = new Set<net.Socket>();
 
@@ -121,6 +150,7 @@ export function createDaemon(opts: DaemonOptions): Daemon {
       lastPrint = print;
       push();
     }
+    if (opts.repick && adapterPrint() !== lastAdapters) void repick();
   }, 1000);
   poll.unref();
 
@@ -149,10 +179,13 @@ export function createDaemon(opts: DaemonOptions): Daemon {
     const edits = state.readEdits();
     const requests = state.readRequests();
     const agentConnected = state.agentConnected();
-    const level = opts.adapter ? 3 : agentConnected ? 2 : 1;
+    const level = pipeline.adapter ? 3 : agentConnected ? 2 : 1;
     return {
       project: { root: opts.root, stack: config?.stack ?? null },
-      adapter: opts.adapter?.name ?? null,
+      adapter: pipeline.adapter?.name ?? null,
+      adapterTrial: pipeline.trialRemaining(),
+      adaptersWaiting: waiting,
+      adapterProblems,
       supportLevel: level,
       agentConnected,
       xerj: !!opts.xerj,
@@ -216,6 +249,26 @@ export function createDaemon(opts: DaemonOptions): Daemon {
       }
       const result = await spaced(() => pipeline.commit({ target: body.target, change }));
       return sendJson(res, 200, { ...result, state: snapshotState() });
+    }
+    const decide = /^\/edits\/(edit_\d+)\/(approve|decline|verify)$/.exec(path);
+    if (method === 'POST' && decide) {
+      const body = await readBody(req);
+      const result = await spaced(() =>
+        decide[2] === 'verify'
+          ? pipeline.verify(decide[1], body.ok === true, typeof body.seen === 'string' ? body.seen.slice(0, 80) : undefined)
+          : pipeline.resolveProposal(decide[1], decide[2] === 'approve'),
+      );
+      if (!result) return sendJson(res, 409, { error: 'That edit is not waiting for this.', state: snapshotState() });
+      return sendJson(res, 200, { ...result, state: snapshotState() });
+    }
+    if (method === 'POST' && path === '/adapters/trust') {
+      const body = await readBody(req);
+      // The fingerprint is taken now, from the files as they are, so what the user turns on is what runs.
+      const found = listProjectAdapters(opts.root).found.find((a) => a.id === body.id);
+      if (!found) return sendJson(res, 404, { error: 'There is no adapter with that name in this project.' });
+      trustAdapter(opts.root, found.id, found.hash);
+      await repick();
+      return sendJson(res, 200, { state: snapshotState() });
     }
     if (method === 'POST' && path === '/undo') return sendJson(res, 200, { ...(await spaced(() => pipeline.undo())), state: snapshotState() });
     if (method === 'POST' && path === '/redo') return sendJson(res, 200, { ...(await spaced(() => pipeline.redo())), state: snapshotState() });

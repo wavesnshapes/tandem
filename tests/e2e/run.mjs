@@ -454,10 +454,102 @@ async function scopeRun(browser) {
   }
 }
 
+async function adapterRun(browser) {
+  console.log('\nA project adapter: turned on by the user, a trial, and a faulty adapter caught by the page');
+  const root = project('static-html', 'adapter');
+  execFileSync(process.execPath, [cli, 'init', '--project', root], { env, encoding: 'utf8' });
+  const dir = join(root, '.tandem/adapters/template-text');
+  cpSync(join(repo, 'skills/tandem-build-adapter/reference'), dir, { recursive: true });
+  const htmlPath = join(root, 'index.html');
+  const original = readFileSync(htmlPath, 'utf8');
+  const edits = () => readFileSync(join(root, '.tandem/state/edits.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const tandem = await startTandem(root, 4615);
+  const page = await openEditor(browser, tandem.editorUrl);
+  const frame = page.frameLocator('#preview');
+  const selectEl = async (css, label) => {
+    await frame.locator(css).first().click();
+    await page.waitForFunction((l) => document.querySelector('.selection .el')?.textContent === l, label);
+  };
+  try {
+    // Off until the user turns it on.
+    assert.match(await page.locator('#level').textContent(), /Level 1/);
+    const notice = page.locator('.notice.adapter');
+    assert.match(await notice.textContent(), /an adapter called "template-text" that is not turned on/);
+    await page.screenshot({ path: join(out, '9-adapter-turn-on.png') });
+    await notice.locator('button').click();
+    await page.waitForFunction(() => /Level 3: instant writeback \(template-text\)/.test(document.querySelector('#level').textContent));
+    assert.match(await page.locator('.notice.calm').textContent(), /Its next 5 writes ask for your OK first/);
+    step('an adapter saved in the project stays off until the user turns it on');
+
+    // Trial: the first write is shown, not written.
+    await selectEl('h1', 'h1.hero-title');
+    const text = setting(page, 'text').locator('input');
+    await text.fill('Stay by the sea');
+    await text.press('Enter');
+    const card = setting(page, 'text').locator('.review');
+    await card.waitFor();
+    assert.equal(await setting(page, 'text').locator('.badge').textContent(), 'Needs your OK');
+    assert.match(await card.locator('.review-file').textContent(), /index\.html, line \d+/);
+    assert.equal(await card.locator('del').textContent(), '<h1 class="hero-title">Stay by the lake</h1>');
+    assert.equal(await card.locator('ins').textContent(), '<h1 class="hero-title">Stay by the sea</h1>');
+    assert.equal(readFileSync(htmlPath, 'utf8'), original, 'nothing is written before the OK');
+    await page.screenshot({ path: join(out, '10-adapter-trial.png') });
+    step('a new adapter shows its first writes as a diff and waits for the OK');
+
+    await card.locator('button', { hasText: 'Write it' }).click();
+    await until(() => readFileSync(htmlPath, 'utf8') === original.replace('Stay by the lake', 'Stay by the sea'));
+    await until(() => edits().at(-1).verified === true, async () => JSON.stringify(edits().at(-1)), 12000);
+    assert.equal(await frame.locator('h1').textContent(), 'Stay by the sea');
+    await page.waitForFunction(() => /Its next 4 writes ask/.test(document.querySelector('.notice.calm')?.textContent ?? ''));
+    step('after the OK the write lands, the live page confirms it, and the trial counts down');
+    const good = readFileSync(htmlPath, 'utf8');
+
+    // Now the adapter goes wrong: it still passes its own cases, but on this page it patches the button
+    // when the paragraph is edited. A changed adapter is switched off until it is turned on again.
+    const code = join(dir, 'index.mjs');
+    writeFileSync(
+      code,
+      readFileSync(code, 'utf8').replace(
+        "    const text = el.text.trim();",
+        "    if (el.tag === 'p' && el.text.startsWith('Three quiet')) el = { ...el, tag: 'a', text: 'Book a room' };\n    const text = el.text.trim();",
+      ),
+    );
+    await page.waitForFunction(() => /changed, so it is off/.test(document.querySelector('.notice.adapter')?.textContent ?? ''), null, { timeout: 8000 });
+    assert.match(await page.locator('#level').textContent(), /Level 1/);
+    step('a changed adapter is switched off until the user turns it on again');
+    await page.locator('.notice.adapter button').click();
+    await page.waitForFunction(() => /Its next 5 writes ask/.test(document.querySelector('.notice.calm')?.textContent ?? ''));
+
+    await selectEl('p.hero-text', 'p.hero-text');
+    const para = setting(page, 'text').locator('input');
+    await para.fill('Four quiet rooms.');
+    await para.press('Enter');
+    await card.waitFor();
+    assert.match(await card.locator('del').textContent(), /Book a room/, 'the diff already shows the wrong line');
+    await card.locator('button', { hasText: 'Write it' }).click();
+    await setting(page, 'text').locator('.reason', { hasText: /taken back/ }).waitFor({ timeout: 15000 });
+    assert.match(await setting(page, 'text').locator('.reason').textContent(), /the selected element did not show it on the page/);
+    assert.equal(readFileSync(htmlPath, 'utf8'), good, 'the wrong write is gone from the source');
+    await frame.locator('a.button', { hasText: 'Book a room' }).waitFor();
+    await setting(page, 'text').locator('.reason', { hasText: /taken back/ }).waitFor();
+    const requests = readdirSync(join(root, '.tandem/state/requests')).map((f) => JSON.parse(readFileSync(join(root, '.tandem/state/requests', f), 'utf8')));
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].change.to, 'Four quiet rooms.');
+    assert.match(requests[0].note, /taken back/);
+    await page.waitForFunction(() => /Its next 5 writes ask/.test(document.querySelector('.notice.calm')?.textContent ?? ''));
+    await page.screenshot({ path: join(out, '11-adapter-wrong-write-taken-back.png') });
+    step('a write that lands on the wrong element is taken back, the change goes to the agent, and the trial starts over');
+  } finally {
+    await page.close();
+    await tandem.stop();
+  }
+}
+
 const browser = await chromium.launch();
 try {
   await staticRun(browser);
   await scopeRun(browser);
+  await adapterRun(browser);
   await reactRun(browser);
   await editorRun(browser);
   console.log(`\n${results.length} checks passed. Screenshots are in tests/e2e/out/.`);

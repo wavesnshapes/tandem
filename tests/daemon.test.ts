@@ -415,7 +415,8 @@ test('tandem check fails on a setting without a tooltip or docs link, and on a d
   mkdirSync(join(root, '.tandem/editors'), { recursive: true });
   mkdirSync(join(root, '.tandem/adapters'), { recursive: true });
   writeFileSync(join(root, '.tandem/editors/cube.yaml'), `id: cube\ntitle: Cube\nmatch: { tag: canvas }\nsettings:\n  - id: speed\n    friendly: Spin speed\n    technical: rotation\n    group: Motion\n    control: slider\n    summary: How fast it turns.\n    binding: { file: src/scene.js, const: NOPE }\n`);
-  writeFileSync(join(root, '.tandem/adapters/bad.mjs'), 'export default { name: "bad" };');
+  mkdirSync(join(root, '.tandem/adapters/bad'), { recursive: true });
+  writeFileSync(join(root, '.tandem/adapters/bad/index.mjs'), 'export default { name: "bad" };');
   const dead = 'https://developer.mozilla.org/en-US/docs/Web/CSS/gap';
   const fetcher = (async (url: string) => new Response(null, { status: url === dead ? 404 : 200 })) as typeof fetch;
   const result = await check({ root, fetcher });
@@ -423,7 +424,7 @@ test('tandem check fails on a setting without a tooltip or docs link, and on a d
   assert.ok(text.includes('.tandem/editors/cube.yaml: speed: no tooltip explanation'));
   assert.ok(text.includes('.tandem/editors/cube.yaml: speed: no docs link'));
   assert.ok(text.some((t) => /speed: binding does not resolve: No constant named NOPE/.test(t)));
-  assert.ok(text.some((t) => /bad\.mjs does not export an adapter/.test(t)));
+  assert.ok(text.some((t) => /adapters\/bad\/index\.mjs does not export an adapter/.test(t)));
   assert.ok(text.includes(`dictionary: gap: docs link does not resolve: ${dead}`));
   assert.equal(result.problems.length, 5);
 

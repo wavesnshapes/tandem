@@ -409,6 +409,12 @@
         refreshBoxes();
         if (selected && selected.isConnected) send({ type: 'refresh', element: snapshot(selected) });
         break;
+      case 'probe': {
+        // The editor asks what the page shows right now, to check a write against the preview.
+        const el = selected && selected.isConnected ? selected : lastSelector ? safeQuery(lastSelector) : null;
+        send({ type: 'probe', id: msg.id, ...(el ? probe(el, msg.property) : { found: false }) });
+        break;
+      }
       case 'reselect': {
         const el = msg.selector ? safeQuery(msg.selector) : null;
         if (el) select(el);
@@ -423,6 +429,48 @@
         break;
     }
   });
+
+  let probeCanvas = null;
+  /** A value in a form that compares equal however it was written (a color as its pixels). */
+  function comparable(property, value) {
+    const v = String(value).trim();
+    if (/color/.test(property) && v) {
+      try {
+        probeCanvas = probeCanvas || document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        probeCanvas.canvas.width = probeCanvas.canvas.height = 1;
+        probeCanvas.clearRect(0, 0, 1, 1);
+        probeCanvas.fillStyle = '#000';
+        probeCanvas.fillStyle = v;
+        probeCanvas.fillRect(0, 0, 1, 1);
+        return 'c:' + [...probeCanvas.getImageData(0, 0, 1, 1).data].join(',');
+      } catch {
+        return v;
+      }
+    }
+    return v;
+  }
+
+  /** What the selected element shows for one property, and the same for elements like it. */
+  function probe(el, property) {
+    const read = (node) =>
+      property === 'text' ? (onlyText(node) ?? (node.textContent || '').trim()) : comparable(property, getComputedStyle(node).getPropertyValue(property));
+    const peers = {};
+    const like = new Set(el.parentElement ? [...el.parentElement.children] : []);
+    if (el.classList.length) {
+      try {
+        for (const node of document.querySelectorAll(`${el.tagName.toLowerCase()}.${CSS.escape(el.classList[0])}`)) like.add(node);
+      } catch {
+        // An unusual class name. Siblings are enough.
+      }
+    }
+    let n = 0;
+    for (const node of like) {
+      if (node === el || isOurs(node) || node.contains(el) || el.contains(node)) continue;
+      if (++n > 80) break;
+      peers[selectorFor(node)] = read(node);
+    }
+    return { found: true, value: read(el), peers };
+  }
 
   function safeQuery(selector) {
     try {

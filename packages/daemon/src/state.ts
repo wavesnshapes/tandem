@@ -9,7 +9,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { join, resolve, sep } from 'node:path';
 import type { Change, ElementSnapshot, FilePatch } from '../../adapter-kit/src/index.ts';
 
-export type EditStatus = 'applied' | 'pending' | 'undone' | 'conflict' | 'failed' | 'cancelled';
+/** "review": a new adapter proposed a write and it waits for the user's OK. */
+export type EditStatus = 'applied' | 'pending' | 'review' | 'undone' | 'conflict' | 'failed' | 'cancelled';
 export type RequestStatus = 'pending' | 'claimed' | 'done' | 'failed' | 'cancelled';
 export type RequestType = 'edit' | 'build-editor' | 'build-adapter';
 
@@ -49,6 +50,10 @@ export interface EditEntry {
   undoneAt?: string;
   /** False once a newer edit made this undone entry impossible to redo. */
   redoable?: boolean;
+  /** A write an adapter in its trial proposed. Nothing is written until the user approves it. */
+  proposal?: { patch: FilePatch; by: string; written?: string; line: number; lineBefore: string; lineAfter: string };
+  /** True once the live page showed the written value on the selected element. */
+  verified?: boolean;
 }
 
 export interface TandemRequest {

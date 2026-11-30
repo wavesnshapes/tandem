@@ -109,6 +109,10 @@ label and the technical term. The Friendly and Technical switch at the top chang
 | "xerj is not running" (a yellow notice in the panel) | Tandem still works and keeps its state in `.tandem/state/`. To skip xerj on purpose, run `tandem dev --no-xerj`. |
 | "already has a .tandem/ folder that Tandem did not create" | Another tool uses the same folder name. Move or rename that folder, then run `tandem init` again. |
 | The agent does not see Tandem's tools | Restart the agent app fully. Run `tandem init` again to see where the connection was written. |
+| "This project has an adapter ... that is not turned on" | An adapter is code your agent wrote to make edits instant. If you or your agent made it, press "Turn it on". If it came with a project you downloaded and you do not know it, leave it off. |
+| "An adapter is off." | The adapter failed its own tests. Ask your agent to "fix the Tandem adapter", or run `tandem check` to see the failing case. |
+| "Needs your OK" on a setting | A new adapter shows its first 5 writes before making them. Check the two lines and press "Write it", or send the change to your agent. |
+| "The write was taken back" | The adapter wrote something, but the element you selected did not change on the page. Tandem undid the write and sent the change to your agent. |
 | "Undo refused" | The file changed at that spot after your edit. The message says what is there now. Nothing was overwritten. |
 
 ## Removing Tandem from a project

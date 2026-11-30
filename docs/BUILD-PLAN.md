@@ -65,6 +65,10 @@ Done when:
 - [x] Text, spacing, color and typography edits are written directly to the source. (`npm test` and the browser run)
 - [x] Each writeback changes only the affected characters, proven by diff tests. (`npm test`)
 - [x] Edits the adapter can't apply safely fall back to a change request. (`npm test` and the browser run)
+- [x] A patch from an adapter is held to the core's limits (file type, size, position, time), and anything outside them becomes a change request. (`npm test`. Added after the adapter audit, D17)
+- [x] Every adapter write is checked on the live page. A write the selected element does not show is taken back and sent to the agent. (`npm test` and the browser run, with a deliberately faulty adapter and with the built-in adapter under real hot reload)
+- [x] A project adapter runs only after the user turns it on, is off again after any change, and starts in a trial where its writes are approved one by one. (`npm test` and the browser run)
+- [x] An adapter must carry cases, and `tandem check` and the daemon keep it off when one fails. (`npm test`)
 
 ## Phase 5: Skills pack
 
@@ -76,6 +80,7 @@ Done when:
 - [ ] Generated editors and adapters pass `tandem check`. (Open: a hand-written editor passes. Nothing agent-generated exists yet.)
 - [x] Tandem packs into a Claude Desktop extension that sets up a project, starts Tandem and returns a working editor address from one tool call, with no terminal. (`npm test`, and a run of the packed file on Node 22 and 24. Added on the owner's request, D16)
 - [x] The extension installs in Claude Desktop, and the editor shows inside Claude's built-in browser pane. (Recorded manual run, 2026-11-30, the owner's Mac and an Astro project. See U10 in `DECISIONS.md`. The manifest was not run through the official validator.)
+- [x] The build-adapter skill ships a reference adapter with cases that passes `tandem check`, and states the rules, the case format and notes per stack. (`npm test`)
 
 ## Phase 6: Conventions
 

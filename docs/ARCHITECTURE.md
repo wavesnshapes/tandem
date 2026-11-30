@@ -101,6 +101,16 @@ Selection, the edit log and pending requests live in xerj's memory store so any 
 | 3. Instant writeback | Tandem rewrites the source itself | An adapter for the stack |
 | 4. Fully editable | Schema-driven panels, gallery, demo data | The project follows the conventions |
 
+### Adapter safety
+
+An adapter may be written by a model, so the core checks it from five sides (D17 in `DECISIONS.md`, numbers in P20):
+
+1. **Turned on by the user.** `.tandem/adapters/<name>/` is found without running its code. It is imported only when the fingerprint of its files matches one the user turned on (`packages/daemon/src/trust.ts`). The editor shows a notice with a "Turn it on" button. Any change to the files turns it off again. The daemon notices new and changed adapters while it runs, so nothing needs a restart.
+2. **Cases.** `cases.json` beside the adapter holds tiny projects with an element, a change and the expected result or refusal (`adapter-cases.ts`, format in the build-adapter skill). `tandem check` runs them. The daemon runs them before using an adapter. A missing file or one failing case keeps the adapter off, with the reason shown in the panel.
+3. **Limits.** Before any write, `guard.ts` checks the patch: one spot, in a markup, style or script file inside the project, within the size limits, at the place it claims. Each adapter call has a time limit. A patch outside the limits becomes a change request that says why.
+4. **Trial.** While a project adapter is new, `commit` writes nothing. The edit is logged with status `review` and the proposed patch, the panel shows the changed line as a diff, and `POST /edits/<id>/approve` or `/decline` settles it.
+5. **The page is the judge.** After an adapter's write the editor compares the live page with what the preview showed: the selected element must show the same value (colors are compared as pixels). It reports to `POST /edits/<id>/verify`. On a mismatch the daemon reverts the stored patch, turns the edit into a change request and restarts the trial. Built-in adapters are verified the same way. They have no trial.
+
 ## Edit pipeline
 
 1. The user changes a setting. The overlay previews it on the live page.

@@ -96,9 +96,15 @@ window.addEventListener('message', async (e) => {
   if (e.origin !== location.origin || !e.data || e.data.source !== 'tandem-overlay') return;
   const msg = e.data;
   if (msg.type === 'hello') initOverlay();
+  if (msg.type === 'probe') {
+    probeWaiters.get(msg.id)?.(msg);
+    probeWaiters.delete(msg.id);
+    return;
+  }
   if (msg.type === 'select') {
     previewBase.clear();
-    ui.results.clear();
+    // A page reload selects the same element again. What happened to its edits is still true.
+    if (msg.element?.selector !== ui.selection?.element.selector) ui.results.clear();
     ui.openTooltip = null;
     if (!msg.element) {
       ui.selection = null;
@@ -261,23 +267,147 @@ async function commitNow(property, to, scope, shared) {
     if (property === 'text') sel.element.text = to;
     else if (property.startsWith('param:')) setEditorValue(property, to);
     else if (sel.element.computed) sel.element.computed[property] = to;
-    if (result.path === 'applied') {
-      if (property.startsWith('param:')) setTimeout(() => preview.contentWindow?.location.reload(), 250);
-      else if (scope === 'theme') {
-        // The shared style now carries the value. The preview already shows it everywhere, so it stays.
-        toOverlay({ type: 'clear-preview', property });
-        setTimeout(() => toOverlay({ type: 'refresh' }), 400);
-      } else {
-        settled = waitForRefresh(2500);
-        // The source now carries the value. Hot reload brings it to the page, then the preview style is dropped.
-        settled.then(() => setTimeout(() => toOverlay({ type: 'clear-preview', property }), 150));
-      }
+    if (result.path === 'review') {
+      // A new adapter proposed this write. The preview stays while the user looks at it.
+      Object.assign(ui.results.get(property), { proposal: result.entry.proposal, entryId: result.entry.id, trialRemaining: result.trialRemaining, to });
     }
+    if (result.path === 'applied') await afterApplied(result, property, scope, to);
     renderChrome();
     renderSettingStatus(property);
   } catch (err) {
     toast(err.message, true);
   }
+}
+
+/** The source now carries the value. Bring the page in line with it, and check an adapter's write against the page. */
+async function afterApplied(result, property, scope, to) {
+  if (property.startsWith('param:')) setTimeout(() => preview.contentWindow?.location.reload(), 250);
+  else if (scope === 'theme') {
+    // The shared style now carries the value. The preview already shows it everywhere, so it stays.
+    toOverlay({ type: 'clear-preview', property });
+    setTimeout(() => toOverlay({ type: 'refresh' }), 400);
+  } else {
+    // While the preview is still showing, the page is exactly what this edit should look like. Remember it.
+    const byAdapter = String(result.entry.appliedBy || '').startsWith('adapter:');
+    const expected = byAdapter ? await probe(property) : null;
+    const refreshed = waitForRefresh(2500);
+    settled = (async () => {
+      await refreshed;
+      await sleep(150);
+      // Hot reload brought the source to the page, so the preview style is dropped.
+      toOverlay({ type: 'clear-preview', property });
+      if (expected?.found) await verifyWrite(result, property, expected, to);
+    })();
+  }
+}
+
+// ---------- checking a write against the page ----------
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let probeSeq = 0;
+const probeWaiters = new Map();
+
+/** Ask the overlay what the selected element (and elements like it) show for a property right now. */
+function probe(property, ms = 800) {
+  return new Promise((resolve) => {
+    const id = ++probeSeq;
+    const timer = setTimeout(() => {
+      probeWaiters.delete(id);
+      resolve(null);
+    }, ms);
+    probeWaiters.set(id, (msg) => {
+      clearTimeout(timer);
+      resolve(msg);
+    });
+    toOverlay({ type: 'probe', id, property });
+  });
+}
+
+function sameValue(a, b) {
+  if (a === b) return true;
+  a = String(a);
+  b = String(b);
+  if (a.startsWith('c:') && b.startsWith('c:')) {
+    const x = a.slice(2).split(',').map(Number);
+    const y = b.slice(2).split(',').map(Number);
+    return x.every((n, i) => Math.abs(n - y[i]) <= 3);
+  }
+  const p = pxNumber(a);
+  const q = pxNumber(b);
+  if (p !== null && q !== null) return Math.abs(p - q) <= 0.6;
+  return a.trim() === b.trim();
+}
+
+/**
+ * An adapter can be wrong. After its write, the selected element must show what the
+ * preview showed. If it does not, Tandem takes the write back and sends the change to the agent.
+ */
+async function verifyWrite(result, property, expected, to) {
+  const selector = ui.selection?.element.selector;
+  const watch = async (ms) => {
+    const end = Date.now() + ms;
+    let last = null;
+    do {
+      last = await probe(property);
+      if (last?.found && sameValue(last.value, expected.value)) return { ok: true, last };
+      await sleep(200);
+    } while (Date.now() < end);
+    return { ok: false, last };
+  };
+  // Text is read from a page loaded fresh from the source, so a leftover preview cannot pass for the real thing.
+  let seen = property === 'text' ? { ok: false, last: null } : await watch(2500);
+  if (!seen.ok) {
+    preview.contentWindow?.location.reload();
+    await sleep(500);
+    seen = await watch(5000);
+  }
+  if (!seen.last && !seen.ok) return; // The page is not answering, so nothing can be said either way.
+  let others = 0;
+  if (seen.ok) {
+    for (const [sel, value] of Object.entries(expected.peers || {})) {
+      if (sel in (seen.last.peers || {}) && !sameValue(value, seen.last.peers[sel])) others++;
+    }
+  }
+  try {
+    const shown = seen.last?.found && !String(seen.last.value).startsWith('c:') ? String(seen.last.value) : undefined;
+    const verdict = await api(`/edits/${result.entry.id}/verify`, { ok: seen.ok, seen: shown });
+    ui.server = verdict.state;
+    if (ui.selection?.element.selector !== selector) return renderChrome();
+    if (verdict.path === 'sent') {
+      ui.results.set(property, { path: 'sent', reason: verdict.reason, agentConnected: verdict.agentConnected });
+      toast('The write did not show on the page, so it was taken back and sent to your agent.', true);
+      // Load the page again from the source, which no longer has the write.
+      setTimeout(() => preview.contentWindow?.location.reload(), 400);
+    } else {
+      ui.results.set(property, {
+        path: 'applied',
+        written: result.written,
+        agentConnected: verdict.agentConnected,
+        note: others ? `This also changed ${others} other ${others === 1 ? 'element' : 'elements'} on this page, because they share the same source. Undo puts it back.` : '',
+      });
+    }
+  } catch {
+    // The edit was undone or replaced in the meantime.
+  }
+  renderChrome();
+  renderSettingStatus(property);
+}
+
+/** The user's answer to a write a new adapter proposed. */
+async function answerProposal(property, approve) {
+  const r = ui.results.get(property);
+  if (!r?.entryId) return;
+  try {
+    const result = await api(`/edits/${r.entryId}/${approve ? 'approve' : 'decline'}`, {});
+    ui.server = result.state;
+    ui.results.set(property, { path: result.path, written: result.written, reason: result.reason, agentConnected: result.agentConnected });
+    if (result.path === 'applied') await afterApplied(result, property, 'element', r.to);
+  } catch (err) {
+    ui.results.delete(property);
+    toast(err.message, true);
+  }
+  renderChrome();
+  renderSettingStatus(property);
 }
 
 function setEditorValue(property, value) {
@@ -384,6 +514,18 @@ function matchingEditors() {
   });
 }
 
+async function trustAdapter(id) {
+  try {
+    const result = await api('/adapters/trust', { id });
+    ui.server = result.state;
+    const off = (result.state.adapterProblems || []).length;
+    toast(result.state.adapter ? `Adapter "${result.state.adapter}" is on.` : off ? 'The adapter did not pass its own tests, so it stays off.' : 'The adapter is on, but it does not handle this project.', !result.state.adapter);
+  } catch (err) {
+    toast(err.message, true);
+  }
+  renderAll();
+}
+
 function renderChrome() {
   const s = ui.server;
   // aria-disabled keeps the button focusable, so the keyboard shortcuts keep working after the last undo.
@@ -396,7 +538,27 @@ function renderChrome() {
       3: `Level 3: instant writeback (${s.adapter})`,
     };
     $('level').textContent = names[s.supportLevel] + (s.agentConnected ? ' · agent connected' : ' · no agent connected');
-    $('notices').replaceChildren(...(s.notices || []).map((n) => h('div', { class: 'notice', text: n })));
+    const notices = (s.notices || []).map((n) => h('div', { class: 'notice', text: n }));
+    for (const a of s.adaptersWaiting || []) {
+      notices.push(
+        h(
+          'div',
+          { class: 'notice adapter' },
+          h('p', {
+            text: a.changed
+              ? `The adapter "${a.id}" in this project changed, so it is off until you turn it on again.`
+              : `This project has an adapter called "${a.id}" that is not turned on.`,
+          }),
+          h('p', { text: 'An adapter is code in .tandem/adapters/ that runs on your computer and writes edits to your source files. Turn it on only if you or your agent made it.' }),
+          h('button', { type: 'button', text: 'Turn it on', onclick: () => trustAdapter(a.id) }),
+        ),
+      );
+    }
+    for (const problem of s.adapterProblems || []) notices.push(h('div', { class: 'notice', text: `An adapter is off. ${problem}` }));
+    if (s.adapter && s.adapterTrial > 0) {
+      notices.push(h('div', { class: 'notice calm', text: `The adapter "${s.adapter}" is new. Its next ${s.adapterTrial} ${s.adapterTrial === 1 ? 'write asks' : 'writes ask'} for your OK first.` }));
+    }
+    $('notices').replaceChildren(...notices);
   }
   renderHistory();
 }
@@ -474,13 +636,14 @@ function renderSelection() {
       }),
     );
   }
-  box.replaceChildren(h('div', { class: 'el', text: name }), src, actions.length ? h('div', { class: 'actions' }, actions) : null);
+  box.replaceChildren(...[h('div', { class: 'el', text: name }), src, actions.length ? h('div', { class: 'actions' }, actions) : null].filter(Boolean));
 }
 
 function statusBadge(property) {
   const r = ui.results.get(property);
   if (!r) return null;
   if (r.path === 'applied') return h('span', { class: 'badge applied', text: 'Applied' });
+  if (r.path === 'review') return h('span', { class: 'badge sent', text: 'Needs your OK' });
   if (r.agentConnected) return h('span', { class: 'badge sent', text: 'Sent to agent' });
   return h('span', { class: 'badge none', text: 'No agent connected' });
 }
@@ -491,6 +654,34 @@ function entryProperties(entry, prefix) {
   return [entry.id];
 }
 
+function reasonText(r) {
+  if (!r) return '';
+  if (r.path === 'applied') return r.note || '';
+  if (r.path === 'review') return '';
+  return r.reason || '';
+}
+
+/** What a new adapter wants to write, shown before it is written. */
+function reviewCard(property) {
+  const r = ui.results.get(property);
+  if (!r || r.path !== 'review' || !r.proposal) return null;
+  const p = r.proposal;
+  const left = r.trialRemaining > 1 ? `Its next ${r.trialRemaining} writes ask first.` : 'This is the last write that asks first.';
+  return h(
+    'div',
+    { class: 'review', role: 'group', 'aria-label': 'A write that needs your OK' },
+    h('p', { text: `The adapter is new, so it shows you what it will write. ${left}` }),
+    h('p', { class: 'review-file', text: `${p.patch.file}, line ${p.line}` }),
+    h('pre', { class: 'review-diff' }, h('del', { text: p.lineBefore.trim() }), h('ins', { text: p.lineAfter.trim() })),
+    h(
+      'div',
+      { class: 'review-actions' },
+      h('button', { type: 'button', class: 'primary', text: 'Write it', onclick: () => answerProposal(property, true) }),
+      h('button', { type: 'button', text: 'Send to agent instead', onclick: () => answerProposal(property, false) }),
+    ),
+  );
+}
+
 function renderSettingStatus(property) {
   for (const node of document.querySelectorAll('.setting')) {
     if (!node.dataset.properties.split(' ').includes(property)) continue;
@@ -498,8 +689,9 @@ function renderSettingStatus(property) {
     node.querySelector('.badge-slot').replaceChildren(statusBadge(property) ?? '');
     const r = ui.results.get(property);
     const reason = node.querySelector('.reason');
-    reason.textContent = r && r.path !== 'applied' && r.reason ? r.reason : '';
+    reason.textContent = reasonText(r);
     reason.hidden = !reason.textContent;
+    node.querySelector('.review-slot').replaceChildren(reviewCard(property) ?? '');
     const written = node.querySelector('[data-written]');
     if (written) written.textContent = writtenText(props);
   }
@@ -511,6 +703,7 @@ function writtenText(props) {
     const r = ui.results.get(p);
     if (!r) continue;
     if (r.path === 'applied' && r.written) parts.push(r.written);
+    else if (r.path === 'review') parts.push(`${r.written ?? p} (waiting for your OK)`);
     else if (r.path !== 'applied') parts.push(`${p}: ${currentValue(p)} (waiting for the agent)`);
   }
   return parts.join(', ') || 'Nothing yet. Change the setting to see what Tandem writes.';
@@ -601,7 +794,8 @@ function renderSetting(entry, prefix = '') {
     h('div', { class: 'setting-head' }, title, swap, info, h('span', { class: 'badge-slot' }, statusBadge(props.filter((p) => ui.results.has(p)).pop()))),
     control,
     scopeNote,
-    h('p', { class: 'reason', text: r && r.path !== 'applied' && r.reason ? r.reason : '', hidden: !(r && r.path !== 'applied' && r.reason) }),
+    h('p', { class: 'reason', text: reasonText(r), hidden: !reasonText(r) }),
+    h('div', { class: 'review-slot' }, reviewCard(props.filter((p) => ui.results.get(p)?.path === 'review').pop()) ?? ''),
     tooltip,
   );
   node.dataset.properties = props.join(' ');

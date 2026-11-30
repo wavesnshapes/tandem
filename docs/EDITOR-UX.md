@@ -87,6 +87,16 @@ The panel shows which path an edit took:
 - **Sent to agent**: a change request is waiting for the connected agent.
 - **No agent connected**: the change stays as a live preview and a pending request until an agent picks it up.
 
+## Adapters built by the agent
+
+An adapter writes to the user's source, so the panel never lets one act unseen.
+
+- **Not turned on.** A notice at the top of the panel names the adapter and says what an adapter is. Its one button reads "Turn it on". The same notice returns, saying the adapter changed, whenever its files change.
+- **Off because of a problem.** A notice says "An adapter is off." followed by the reason, for example a failing case.
+- **Trial.** A calm notice says how many writes still ask first. Under the setting, the badge reads "Needs your OK" and a card shows the file, the line, the old line and the new line, with "Write it" and "Send to agent instead". The live preview stays while the user decides.
+- **A write that did not show.** The badge changes from Applied to the agent path, and the reason says that the write was taken back and why.
+- **A write that reached other elements.** The setting says how many other elements on the page changed with it, and that Undo puts it back.
+
 ## "Build an editor for this"
 
 When the user selects a component Tandem has no controls for, the panel shows one button: **Build an editor for this**.

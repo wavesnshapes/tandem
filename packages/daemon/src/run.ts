@@ -1,5 +1,5 @@
 /** `tandem dev`: start the xerj sidecar, the project's dev server and the proxy, and stop all three cleanly. */
-import { pickAdapter } from './adapters.ts';
+import { pickAdapterDetailed } from './adapters.ts';
 import { startDevCommand, startStaticServer } from './devserver.ts';
 import type { DevServer } from './devserver.ts';
 import { createDaemon, PREFIX } from './server.ts';
@@ -61,11 +61,14 @@ export async function runDaemon(opts: RunOptions): Promise<Running> {
   }
 
   // 3. The proxy, with the editor and the local API.
-  const adapter = await pickAdapter(opts.root);
+  const picked = await pickAdapterDetailed(opts.root);
+  const adapter = picked.adapter;
   const daemon = createDaemon({
     root: opts.root,
     target: { host: dev.host, port: dev.port },
     adapter,
+    adapters: picked,
+    repick: () => pickAdapterDetailed(opts.root),
     xerj: xerj ? new XerjMemory(xerj.url, xerj.namespace) : null,
     notices,
   });

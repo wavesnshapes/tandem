@@ -9,6 +9,9 @@ export const cliPath = join(repoRoot, 'packages/cli/src/main.ts');
 
 const made: string[] = [];
 
+// Adapter approvals are kept in the user's home folder. Tests get their own.
+process.env.TANDEM_HOME ??= mkdtempSync(join(tmpdir(), 'tandem-home-'));
+
 export function tempDir(prefix = 'tandem-test-'): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   made.push(dir);
