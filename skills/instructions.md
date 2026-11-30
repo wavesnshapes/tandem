@@ -19,5 +19,8 @@ If the MCP tools are not available, read the files directly.
    call `tandem_get_selection` (or read `.tandem/state/selection.json`).
 4. **Build requests.** A request of type `build-editor` or `build-adapter` is handled with
    the skill of the same name under `.tandem/skills/`.
-5. **Tandem never commits.** Its undo history is its own edit log, not git. Do not create
+5. **Show the editor inside your app.** When the user asks to open Tandem, show the editor
+   address in your app's own browser or preview pane if it has one (in Claude Desktop, the
+   built-in browser). Open the user's default browser only when there is none.
+6. **Tandem never commits.** Its undo history is its own edit log, not git. Do not create
    commits, stashes or branches on Tandem's behalf.

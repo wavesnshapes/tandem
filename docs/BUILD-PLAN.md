@@ -75,7 +75,7 @@ Done when:
 - [ ] "Build an adapter for this stack" produces a working project-local adapter on a sample app with no built-in adapter. (Open: the button, the request, the skill and loading of project-local adapters exist. No agent has built one.)
 - [ ] Generated editors and adapters pass `tandem check`. (Open: a hand-written editor passes. Nothing agent-generated exists yet.)
 - [x] Tandem packs into a Claude Desktop extension that sets up a project, starts Tandem and returns a working editor address from one tool call, with no terminal. (`npm test`, and a run of the packed file on Node 22 and 24. Added on the owner's request, D16)
-- [ ] The extension installs in Claude Desktop, and "open this in Tandem" shows the editor inside Claude. (Open: never installed in a real Claude Desktop. See U10 and U11 in `DECISIONS.md`. The manifest was written from the published spec and not run through the official validator.)
+- [x] The extension installs in Claude Desktop, and the editor shows inside Claude's built-in browser pane. (Recorded manual run, 2026-11-30, the owner's Mac and an Astro project. See U10 in `DECISIONS.md`. The manifest was not run through the official validator.)
 
 ## Phase 6: Conventions
 
